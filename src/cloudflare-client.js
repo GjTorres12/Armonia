@@ -24,9 +24,11 @@ export async function initializeFirebase(){
  try{return await initializing}finally{initializing=null}
 }
 export function authStateChanged(cb){listeners.add(cb);queueMicrotask(()=>{if(listeners.has(cb))cb(user)});return()=>listeners.delete(cb)}
-async function authenticate(action,username,password){const result=await request('/auth/'+action,{method:'POST',data:{username,password},anonymous:true});stopSubscriptions();clearActiveGroup();setSession(result);return user}
+async function authenticate(action,username,password){const result=await request('/auth/'+action,{method:'POST',data:{username,password},anonymous:true});const {recoveryCode,...credentials}=result;stopSubscriptions();clearActiveGroup();setSession(credentials);return recoveryCode?{...user,recoveryCode}:user}
 export const createAccount=(u,p)=>authenticate('register',u,p);
 export const signIn=(u,p)=>authenticate('login',u,p);
+export async function recoverAccount(username,password,recoveryCode){const result=await request('/auth/recover',{method:'POST',data:{username,password,recoveryCode},anonymous:true});clearSession();return result}
+export const rotateRecoveryCode=password=>request('/auth/recovery-code',{method:'POST',data:{password}});
 export async function signOut(){try{if(session)await request('/auth/logout',{method:'POST'})}finally{clearSession()}}
 export const getFirebaseConfig=()=>({configured:true});
 export const hasFirebaseConfig=()=>true;

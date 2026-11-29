@@ -1,0 +1,3 @@
+# Segunda ronda — recuperación local de cuentas
+Se añade código de recuperación aleatorio de 256 bits, guardado únicamente como hash en la base de datos; se entrega al titular una vez. Recuperar cambia contraseña, sustituye el código y revoca sesiones existentes mediante un trigger de SQLite en la misma operación. La emisión de sesiones comprueba la versión de contraseña para cerrar la carrera de login simultáneo. La regeneración autenticada exige contraseña. No se envían correos.
+Pendiente: ejecutar la migración 0002 y pruebas de concurrencia en D1 QA, medir KDF en Workers, probar la interfaz, validar expiración y cuota. No publicar hasta verificar.
