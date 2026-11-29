@@ -55,9 +55,9 @@ test('BroadcastChannel transmite el estado al otro participante local',async()=>
   assert.deepEqual(received,{songId:'song-a',section:3,line:0});first.close();second.close();
 });
 
-test('la interfaz declara límites de OCR, Firebase y transporte en vivo',()=>{
+test('la interfaz declara límites de OCR, privacidad y transporte en vivo',()=>{
   const app=readFileSync('src/phase4plus.js','utf8'),rules=readFileSync('firestore.rules','utf8');
-  assert.match(app,/La opción de manuscritos envía la foto/);assert.match(app,/LocalLiveSession/);assert.match(app,/Reconocer letra impresa aquí/);assert.match(app,/startCloudLiveSession/);
+  assert.match(app,/La IA queda pendiente y no se enviarán fotografías/);assert.match(app,/id="scan-handwriting" disabled/);assert.doesNotMatch(app,/import\('\.\/handwriting-ai\.js'\)/);assert.match(app,/LocalLiveSession/);assert.match(app,/Reconocer letra impresa aquí/);assert.match(app,/startCloudLiveSession/);
   assert.match(rules,/allow read, write: if false/);assert.match(rules,/match \/presence\/{uid}/);assert.match(readFileSync('database.rules.json','utf8'),/"\.write": false/);assert.match(readFileSync('public/sw.js','utf8'),/caches\.match/);assert.equal(DB_NAME,'armonia-local-v4');
 });
 
@@ -67,7 +67,7 @@ test('todas las nuevas rutas generan vistas con funciones y límites explícitos
   const module=await import(`../src/phase4plus.js?routes=${Date.now()}`);
   const pages=['scanner','groups','services','live','admin'];
   for(const page of pages){const html=module.phasePage(page,[]);assert.ok(html.length>100,page);assert.doesNotMatch(html,/FASE [0-9]/)}
-  assert.match(module.phasePage('scanner',[]),/input id="scan-files"/);
+  assert.match(module.phasePage('scanner',[]),/input id="scan-files"/);assert.match(module.phasePage('scanner',[]),/id="scan-handwriting" disabled/);assert.match(module.phasePage('admin',[]),/Usuario<input/);assert.doesNotMatch(module.phasePage('admin',[]),/Configuración técnica|Enviar verificación/);assert.match(module.phasePage('admin',[]),/Recuperar contraseña/);
   assert.match(module.phasePage('services',[]),/Programar culto/);
   assert.match(module.phasePage('live',[]),/sesión/);
   window.happyDOM.abort();
