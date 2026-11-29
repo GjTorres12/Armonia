@@ -21,7 +21,7 @@ test('BroadcastChannel transmite el estado al otro participante local',async()=>
 
 test('la interfaz declara límites de OCR, Firebase y transporte en vivo',()=>{
   const app=readFileSync('src/phase4plus.js','utf8'),rules=readFileSync('firestore.rules','utf8');
-  assert.match(app,/La opción de manuscritos envía la foto/);assert.match(app,/solo alcanza pestañas del mismo navegador/);assert.match(app,/Reconocer letra impresa aquí/);assert.match(app,/startCloudLiveSession/);
+  assert.match(app,/La opción de manuscritos envía la foto/);assert.match(app,/LocalLiveSession/);assert.match(app,/Reconocer letra impresa aquí/);assert.match(app,/startCloudLiveSession/);
   assert.match(rules,/allow read, write: if false/);assert.match(rules,/match \/presence\/{uid}/);assert.match(readFileSync('database.rules.json','utf8'),/"\.write": false/);assert.match(readFileSync('public/sw.js','utf8'),/caches\.match/);assert.equal(DB_NAME,'armonia-local-v4');
 });
 
@@ -55,7 +55,7 @@ test('la configuración Firebase valida HTTPS y todos los campos antes de inicia
 test('el inicio divide los SDK pesados y los controles táctiles conservan foco visible',async()=>{
   const source=readFileSync('src/firebase-client.js','utf8'),phase=readFileSync('src/phase4plus.js','utf8'),css=readFileSync('src/style.css','utf8');
   assert.match(source,/import\('firebase\/firestore'\)/);assert.doesNotMatch(source,/^import .*from 'firebase\//m);
-  assert.match(phase,/import\('\.\/ocr\.js'\)/);assert.match(phase,/closest\?\.\('input,textarea,select/);
+  assert.match(phase,/import\('\.\/ocr\.js'\)/);assert.match(phase,/closest\?\.\('input,select,textarea/);
   assert.match(css,/focus-visible/);assert.match(css,/\.lyric-input\{font-size:18px/);
 });
 

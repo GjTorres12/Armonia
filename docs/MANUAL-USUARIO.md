@@ -26,3 +26,7 @@ En **Cultos**, programa fecha, repertorio y participantes. Cambia tonalidades y 
 ## Respaldo e instalación
 
 En **Mi cuenta y respaldos**, descarga una copia JSON regularmente. Al restaurar, los cantos se añaden como copias. Si necesitas conservar fotos, marca **Incluir fotografías** antes de descargar. Instala la PWA desde el botón o el menú del navegador. Los datos locales dependen del almacenamiento de ese navegador; no borres sus datos sin un respaldo.
+
+## Cuaderno y pantalla completa
+
+En el lector y en **Alabanza en vivo**, desliza a la izquierda o derecha para pasar entre páginas. Los controles de tono y tamaño están en ⚙. En vivo, al terminar un canto del repertorio se abre el siguiente. Un músico puede escoger **Leer por mi cuenta** y luego **Volver a sincronizar**. La pantalla se presenta de forma inmersiva aunque el navegador no conceda pantalla completa nativa.
