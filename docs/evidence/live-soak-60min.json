@@ -1,0 +1,59 @@
+{
+  "environment": "Firestore Emulator; tres contextos autenticados independientes; sin dispositivos físicos",
+  "intervalSeconds": 20,
+  "disconnectAtMinute": 30,
+  "minutes": 60,
+  "ticks": 180,
+  "missed": 0,
+  "maxDelayMs": 535,
+  "memory": [
+    {
+      "minute": 0,
+      "heapBytes": 26788296
+    },
+    {
+      "minute": 5,
+      "heapBytes": 23322944
+    },
+    {
+      "minute": 10,
+      "heapBytes": 23472760
+    },
+    {
+      "minute": 15,
+      "heapBytes": 23627360
+    },
+    {
+      "minute": 20,
+      "heapBytes": 23782776
+    },
+    {
+      "minute": 25,
+      "heapBytes": 23895976
+    },
+    {
+      "minute": 30,
+      "heapBytes": 24191816
+    },
+    {
+      "minute": 35,
+      "heapBytes": 23839792
+    },
+    {
+      "minute": 40,
+      "heapBytes": 24723296
+    },
+    {
+      "minute": 45,
+      "heapBytes": 24096376
+    },
+    {
+      "minute": 50,
+      "heapBytes": 24937616
+    },
+    {
+      "minute": 55,
+      "heapBytes": 25026680
+    }
+  ]
+}
