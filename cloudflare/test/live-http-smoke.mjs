@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {randomUUID,randomBytes} from 'node:crypto';
+const origin='https://armonia-api-qa.nexorasystems.workers.dev';
+const health=await fetch(origin+'/health',{signal:AbortSignal.timeout(15000)});
+assert.equal(health.status,200);
+assert.equal((await health.json()).database,'ok');
+const suffix=randomUUID().slice(0,12), password=randomBytes(24).toString('hex');
+async function call(path,{method='GET',data,token,status=200}={}){
+ const headers={'X-Armonia-QA':'fixture-only'};
+ if(data!==undefined)headers['content-type']='application/json';
+ if(token)headers.authorization='Bearer '+token;
+ const res=await fetch(origin+'/api'+path,{method,headers,body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(20000)});
+ assert.equal(res.status,status,path+' unexpected HTTP '+res.status);
+ return res.json();
+}
+const register=async role=>call('/auth/register',{method:'POST',data:{username:'qa-'+role+'-'+suffix,password},status:201});
+const admin=await register('admin'),member=await register('member'),outsider=await register('outsider');
+const g=await call('/groups',{method:'POST',token:admin.token,data:{name:'QA '+suffix},status:201});
+const p='/groups/'+g.id;
+await call(p+'/songs',{token:outsider.token,status:403});
+const invite=await call(p+'/invites',{method:'POST',token:admin.token,data:{},status:201});
+await call('/invites/join',{method:'POST',token:member.token,data:{token:invite.token}});
+await call(p+'/songs',{token:member.token,status:403});
+await call(p+'/members/'+member.user.uid+'/approve',{method:'POST',token:admin.token,data:{role:'pianist'}});
+const song={id:'qa-song',title:'Canto de prueba',sections:[{lines:[{text:'Prueba',chords:[]}]}]};
+await call(p+'/songs/'+song.id,{method:'PUT',token:admin.token,data:song});
+assert.equal((await call(p+'/songs',{token:member.token}))[0].id,song.id);
+const live=p+'/live/123456',state={songId:song.id,section:0,line:0};
+await call(live,{method:'PUT',token:member.token,data:state,status:403});
+await call(live,{method:'PUT',token:admin.token,data:state});
+assert.equal((await call(live,{token:member.token})).state.songId,song.id);
+for(const account of [admin,member,outsider])await call('/auth/logout',{method:'POST',token:account.token});
+console.log('QA HTTP: health, accounts, private group, permissions, invitation, songs, live state and logout passed.');
