@@ -92,3 +92,4 @@ button:focus-visible,a:focus-visible{outline:3px solid #ce951d;outline-offset:2p
 .live-book .live-line code,.live-book .live-line span{display:block;width:max-content;min-width:100%;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:1em;line-height:1.32;letter-spacing:0;white-space:pre}
 .live-book .live-line code{font-weight:700;color:#1765c7}
 .live-book .live-line span{font-weight:500;color:#182943}
+@media print{.read-line code,.read-line span,.live-book .live-line code,.live-book .live-line span{font:12pt/1.3 ui-monospace,SFMono-Regular,Consolas,monospace!important;letter-spacing:0!important;white-space:pre!important}}

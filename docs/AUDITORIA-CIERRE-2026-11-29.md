@@ -6,11 +6,11 @@ Se trabajó sobre `main` desde `76b0078`, conservando el cancionero, editor, esc
 
 ## Rondas ejecutadas
 
-1. **Funcionalidad.** Se revisaron las rutas y controles de biblioteca, editor, escáner, cultos, grupos, cuenta y cuaderno. Una prueba de interacción nueva descubrió que salir de una sesión local interrumpía la navegación por llamar `.catch()` sobre un cierre síncrono. Se corrigió y se comprueba que los eventos de red se liberan. El primer canto ahora se selecciona antes de publicar un estado en vivo.
+1. **Funcionalidad.** Se revisaron rutas y controles principales de biblioteca, editor, escáner, cultos, grupos, cuenta y cuaderno; no se automatizó cada combinación de botón y estado. Una prueba de interacción nueva descubrió que salir de una sesión local interrumpía la navegación por llamar `.catch()` sobre un cierre síncrono. Se corrigió y se comprueba que los eventos de red se liberan. El primer canto ahora se selecciona antes de publicar un estado en vivo.
 2. **Usuarios y seguridad.** Las pruebas de Auth Emulator cubren alta, verificación de correo, inicio y restablecimiento de contraseña. Las reglas locales se ejercitaron para aislamiento entre grupos, roles, invitaciones, presencia y bloqueo de cambios ajenos. El administrador puede asignar función musical al aprobar una solicitud. El cliente conserva el propietario original cuando otro director edita cantos o repertorios; antes Firestore rechazaba el guardado. La lectura descargada de un grupo solo se habilita automáticamente para el mismo UID autenticado cuando falla la red.
 3. **Cuaderno y vivo.** Las páginas conservan acordes y letra en la misma cuadrícula monoespaciada. El director publica la primera página correctamente. Los cambios sucesivos se envían en orden y se agrupan cuando llegan más rápido que la red. Se reconsulta el estado al reconectar; al salir se cierran listener, presencia y latido. Wake Lock se solicita al entrar y se recupera al volver a primer plano si el navegador lo permite. La notación latina y americana se elige en el menú.
 4. **Rendimiento.** Los pases de página actualizan solo la hoja, sin reconstruir toda la aplicación. En Node.js con happy-dom, 500 cambios alternados pasaron de 2.501 s (5.00 ms/cambio) y +540.7 MB de heap a 0.401 s (0.80 ms/cambio) y +14.3 MB, medidos con GC antes/después. Son mediciones del entorno de prueba, no equivalentes a un teléfono. El paquete principal compilado mide aproximadamente 107 kB (33.5 kB gzip); Firebase y OCR se cargan por demanda.
-5. **Regresión y publicación.** Se recompiló `/docs` y se incrementó la caché del Service Worker a `armonia-static-v8`. La auditoría de dependencias de producción reportó cero vulnerabilidades. GitHub Pages mostró el nuevo bundle `index-D84wdWq3.js`; se comprobó el primer canto, el cambio de página y canto, notación latina, inicio/salida de sesión local y guardado de un canto. No hubo errores de consola originados en Armonía; la extensión del navegador emitió avisos propios. Se guardaron capturas reales en `docs/evidence/`.
+5. **Regresión y publicación.** Se recompiló `/docs` y se incrementó la caché del Service Worker a `armonia-static-v8`. La auditoría de dependencias de producción reportó cero vulnerabilidades. El navegador de prueba denegó pantalla completa nativa, pero el botón no bloqueó la lectura: la vista CSS permaneció inmersiva y se pudo pasar al coro. GitHub Pages mostró el nuevo bundle `index-D84wdWq3.js`; se comprobó el primer canto, el cambio de página y canto, notación latina, inicio/salida de sesión local y guardado de un canto. No hubo errores de consola originados en Armonía; la extensión del navegador emitió avisos propios. Se guardaron capturas reales en `docs/evidence/`.
 
 ## Resultados verificables
 
@@ -20,6 +20,8 @@ Se trabajó sobre `main` desde `76b0078`, conservando el cancionero, editor, esc
 | `npm run test:firebase` | 12 aprobadas; 0 fallos, incluyendo tres clientes Firestore independientes y un cambio de canto |
 | `npm audit --omit=dev` | 0 vulnerabilidades reportadas |
 | Compilación Vite y Pages | Correcta; `/docs` publicado y bundle nuevo observado |
+| Respaldo y restauración en Pages | Exportación de cuatro cantos y restauración: ocho cantos visibles; los cuatro originales permanecieron |
+| Culto ficticio en Pages | Se programaron dos cantos y el cuaderno avanzó del primer canto al segundo en el orden elegido |
 | 500 pases de página en happy-dom | 0.80 ms/pase en promedio; +14.3 MB de heap en el proceso de prueba |
 | 60 minutos con tres clientes | Prueba prolongada iniciada por separado; resultado pendiente de su terminación |
 | Android/iPhone/iPad físicos | Pendiente; no se dispone de esos dispositivos aquí |
@@ -30,6 +32,6 @@ Se trabajó sobre `main` desde `76b0078`, conservando el cancionero, editor, esc
 1. Con tres cuentas verificadas reales, iniciar el mismo código desde director, piano y voz en dispositivos distintos; pasar cada sección y canto durante un culto completo.
 2. Desconectar y reconectar uno de los teléfonos; comprobar el aviso sin conexión, lectura guardada y recuperación del estado del director.
 3. Probar pantalla completa, gestos, Wake Lock, bloqueo de pantalla y orientación en Android, iPhone y tablet. Safari puede negar pantalla completa nativa; la vista CSS sigue inmersiva.
-4. Realizar un respaldo JSON, borrar una copia de prueba y restaurarla en un dispositivo de ensayo. Conservar una copia fuera del navegador.
+4. Conservar un respaldo JSON fuera del navegador y repetir la restauración en un dispositivo físico de ensayo; la prueba publicada usó únicamente cantos ficticios del navegador de QA.
 
 No se declara el sistema al 100 % mientras falten estas pruebas físicas y una sesión real prolongada en producción. Las fotografías y canciones del grupo continúan sujetas a las reglas publicadas por el propietario; este informe no certifica su estado remoto.
