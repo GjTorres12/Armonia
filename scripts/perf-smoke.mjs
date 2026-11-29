@@ -1,0 +1,18 @@
+import {Window} from 'happy-dom';
+import {readdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {performance} from 'node:perf_hooks';
+const browser=new Window({url:'http://localhost/'});
+browser.document.body.innerHTML='<div id="app"></div>';
+Object.assign(globalThis,{window:browser,document:browser.document,localStorage:browser.localStorage,innerWidth:1280});
+const file=readdirSync('dist/assets').find(name=>/^index-.*\.js$/.test(name));
+const start=performance.now();await import(resolve('dist/assets',file));
+const initialRenderMs=performance.now()-start;
+browser.document.querySelector('[data-page="live"]').click();
+globalThis.gc?.();const before=process.memoryUsage().heapUsed;
+const turnStart=performance.now();
+for(let i=0;i<500;i++)browser.document.querySelector(i%2?'#live-prev':'#live-next')?.click();
+const turnsMs=performance.now()-turnStart;
+globalThis.gc?.();const after=process.memoryUsage().heapUsed;
+console.log(JSON.stringify({runtime:'Node.js + happy-dom (no es un navegador físico)',initialRenderMs:+initialRenderMs.toFixed(1),turns:500,turnsMs:+turnsMs.toFixed(1),avgTurnMs:+(turnsMs/500).toFixed(2),heapBeforeBytes:before,heapAfterBytes:after,heapDeltaBytes:after-before}));
+await browser.happyDOM.abort();

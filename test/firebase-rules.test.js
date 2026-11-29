@@ -38,6 +38,13 @@ test('Firebase Emulator: aislamiento entre grupos, permisos de dirección y pres
   await assertFails(setDoc(doc(musician,'groups','iglesia-a','services','culto-1'),{ownerUid:'musico-a',service:{id:'culto-1',title:'Culto',date:'2026-12-01',songIds:[]}}));
   await assertSucceeds(setDoc(doc(director,'groups','iglesia-a','services','culto-1'),{ownerUid:'admin-a',service:{id:'culto-1',title:'Culto',date:'2026-12-01',songIds:[]}}));
  });
+ await t.test('dirección puede editar sin cambiar la propiedad del canto o repertorio',async()=>{
+  await env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),'groups','iglesia-a','members','director-a'),{uid:'director-a',role:'director',status:'active'}));
+  const director=env.authenticatedContext('director-a',{email_verified:true}).firestore();
+  await assertSucceeds(updateDoc(doc(director,'groups','iglesia-a','songs','canto-1'),{song:{id:'canto-1',title:'Actualizado por dirección'},updatedAt:Timestamp.now()}));
+  await assertSucceeds(updateDoc(doc(director,'groups','iglesia-a','services','culto-1'),{service:{id:'culto-1',title:'Culto actualizado',date:'2026-12-01',songIds:[]},updatedAt:Timestamp.now()}));
+  await assertFails(updateDoc(doc(director,'groups','iglesia-a','songs','canto-1'),{ownerUid:'director-a'}));
+ });
  await t.test('presencia solo permite escribir la propia identidad',async()=>{
   const musician=env.authenticatedContext('musico-a',{email_verified:true}).firestore();
   const now=Timestamp.now();
@@ -75,6 +82,36 @@ test('Firebase Auth Emulator: alta, verificación, restablecimiento e inicio de 
   await sendPasswordResetEmail(auth,email);response=await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-armonia-tests/oobCodes');codes=(await response.json()).oobCodes||[];const reset=codes.find(x=>x.email===email&&x.requestType==='PASSWORD_RESET');assert.ok(reset?.oobCode,'Auth Emulator debe emitir el código de restablecimiento');
   await confirmPasswordReset(auth,reset.oobCode,'ArmoniaNueva123!');await signOut(auth);const logged=await signInWithEmailAndPassword(auth,email,'ArmoniaNueva123!');assert.equal(logged.user.email,email);
  }finally{await signOut(auth).catch(()=>{});await deleteApp(app)}
+});
+
+test('tres clientes independientes reciben páginas, canto y reconexión en el emulador',{skip:!enabled},async()=>{
+ const group='grupo-tres-clientes',sessionId='369258';
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,'groups',group),{name:'Grupo de prueba',ownerUid:'director-test'});
+  for(const [uid,role] of [['director-test','director'],['piano-test','pianist'],['voz-test','lead-vocal']])
+   await setDoc(doc(db,'groups',group,'members',uid),{uid,role,status:'active'});
+  for(const id of ['canto-uno','canto-dos'])
+   await setDoc(doc(db,'groups',group,'songs',id),{ownerUid:'director-test',song:{id,title:id}});
+ });
+ const leader=env.authenticatedContext('director-test',{email_verified:true}).firestore();
+ const piano=env.authenticatedContext('piano-test',{email_verified:true}).firestore();
+ const voice=env.authenticatedContext('voz-test',{email_verified:true}).firestore();
+ const ref=db=>doc(db,'groups',group,'sessions',sessionId);
+ const seen={piano:[],voice:[]};
+ let stopPiano=onSnapshot(ref(piano),snap=>{if(snap.exists())seen.piano.push(snap.data())});
+ const stopVoice=onSnapshot(ref(voice),snap=>{if(snap.exists())seen.voice.push(snap.data())});
+ const waitFor=async(predicate)=>{const until=Date.now()+5000;while(!predicate()){if(Date.now()>until)throw Error('Un cliente no recibió el estado en 5 segundos');await new Promise(r=>setTimeout(r,20))}};
+ try{
+  for(let n=0;n<12;n++){
+   const state={groupId:group,sessionId,hostUid:'director-test',songId:n<6?'canto-uno':'canto-dos',section:n%6,line:0};
+   await setDoc(ref(leader),state);
+   await waitFor(()=>seen.piano.at(-1)?.section===state.section&&seen.piano.at(-1)?.songId===state.songId&&seen.voice.at(-1)?.section===state.section&&seen.voice.at(-1)?.songId===state.songId);
+   if(n===5){stopPiano();stopPiano=onSnapshot(ref(piano),snap=>{if(snap.exists())seen.piano.push(snap.data())});}
+  }
+  assert.equal(seen.piano.at(-1).songId,'canto-dos');assert.equal(seen.voice.at(-1).section,5);
+  await assertFails(getDoc(ref(env.authenticatedContext('intruso',{email_verified:true}).firestore())));
+ }finally{stopPiano();stopVoice()}
 });
 
 test('Firebase client: crea grupo, comparte cantos y repertorios y publica la sesión',{skip:!enabled},async()=>{

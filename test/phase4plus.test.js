@@ -1,10 +1,44 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LocalLiveSession,recognizePrintedText,createSessionCode,DB_NAME} from '../src/platform.js';
+import {LocalLiveSession,recognizePrintedText,createSessionCode,DB_NAME,saveBackup} from '../src/platform.js';
 import {readFileSync} from 'node:fs';
 
 test('códigos de sesión local son numéricos de seis cifras',()=>{
   assert.match(createSessionCode(),/^\d{6}$/);
+});
+
+test('respaldo JSON conserva canciones y repertorios sin alterar los originales',async()=>{
+ const songs=[{id:'song-1',title:'Original'}],services=[{id:'service-1',songIds:['song-1']}];
+ const backup=await saveBackup({songs,groups:[],services});
+ const parsed=JSON.parse(JSON.stringify(backup));
+ assert.equal(parsed.format,'armonia-full-backup');
+ assert.deepEqual(parsed.songs,songs);assert.deepEqual(parsed.services,services);
+ assert.deepEqual(parsed.scans,[]);assert.equal(songs[0].title,'Original');
+});
+
+test('cuaderno inicia en el primer canto, pasa de sección y libera la sesión al salir',async()=>{
+  const {Window}=await import('happy-dom');
+  const browser=new Window({url:'http://localhost/'});
+  globalThis.window=browser;globalThis.document=browser.document;globalThis.localStorage=browser.localStorage;
+  const {freshSong}=await import('../src/music.js');
+  const song=freshSong('Canto de prueba');
+  song.sections=[
+    {id:'verse',label:'Estrofa',type:'verse',lines:[{id:'line-1',text:'Primera página',chords:[]}]},
+    {id:'chorus',label:'Coro',type:'chorus',lines:[{id:'line-2',text:'Segunda página',chords:[]}]}
+  ];
+  const module=await import(`../src/phase4plus.js?book=${Date.now()}`);
+  const draw=()=>{browser.document.body.innerHTML=module.phasePage('live',[song]);module.bindPhase('live',[song])};
+  let exited=false;browser.__armoniaDraw=draw;browser.__armoniaSetRoute=()=>{exited=true};browser.__armoniaPage=()=>exited?'inicio':'live';
+  try{
+    draw();assert.equal(browser.document.querySelector('#live-song').value,song.id);
+    browser.document.querySelector('#live-join').click();
+    await new Promise(resolve=>setTimeout(resolve,30));
+    assert.equal(browser.document.querySelector('#live-join').textContent,'Salir de sesión');
+    browser.document.querySelector('#live-next').click();
+    assert.match(browser.document.querySelector('#live-sheet').textContent,/Segunda página/);
+    browser.document.querySelector('#live-exit').click();assert.equal(exited,true);
+    assert.equal(browser.ononline,null);assert.equal(browser.onoffline,null);
+  }finally{if(!exited)browser.document.querySelector('#live-exit')?.click();await browser.happyDOM.abort();delete globalThis.window;delete globalThis.document;delete globalThis.localStorage}
 });
 
 test('BroadcastChannel transmite el estado al otro participante local',async()=>{
@@ -50,6 +84,18 @@ test('la configuración Firebase valida HTTPS y todos los campos antes de inicia
   assert.equal(validateFirebaseConfig(base).projectId,'demo');
   assert.equal(validateFirebaseConfig({...base,emulatorHost:'127.0.0.1'}).emulatorHost,'127.0.0.1');
   assert.throws(()=>validateFirebaseConfig({...base,appId:''}),/Completa/);
+});
+
+test('la lectura descargada de un grupo solo se reabre para la misma cuenta',async()=>{
+ const {Window}=await import('happy-dom');const browser=new Window();globalThis.localStorage=browser.localStorage;
+ try{
+  const {canUseCachedGroup}=await import('../src/firebase-client.js');
+  localStorage.setItem('armonia-firebase-active-group-v1','grupo-a');
+  localStorage.setItem('armonia-firebase-group-owner-v1','usuario-a');
+  assert.equal(canUseCachedGroup('grupo-a','usuario-a'),true);
+  assert.equal(canUseCachedGroup('grupo-a','usuario-b'),false);
+  assert.equal(canUseCachedGroup('grupo-b','usuario-a'),false);
+ }finally{await browser.happyDOM.abort();delete globalThis.localStorage}
 });
 
 test('el inicio divide los SDK pesados y los controles táctiles conservan foco visible',async()=>{

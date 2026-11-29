@@ -1,4 +1,4 @@
-const CACHE='armonia-static-v7';const SHELL=['./index.html','./manifest.webmanifest','./icons/icon.svg'];
+const CACHE='armonia-static-v8';const SHELL=['./index.html','./manifest.webmanifest','./icons/icon.svg'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(SHELL);const h=await c.match('./index.html');const html=await h.text();const assets=[...html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)].map(m=>m[1]);await c.addAll(assets);await self.skipWaiting()})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('armonia-static-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==location.origin||!u.href.startsWith(self.registration.scope))return;
