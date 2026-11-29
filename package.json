@@ -1,0 +1,27 @@
+{
+  "name": "armonia-nexora",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:ocr": "node scripts/copy-ocr-assets.js",
+    "predev": "npm run prepare:ocr",
+    "prebuild": "npm run prepare:ocr",
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "npm run build && node --test",
+    "test:firebase": "firebase emulators:exec --only auth,firestore --project demo-armonia-tests \"ARMONIA_FIREBASE_EMULATOR_TEST=1 node --test test/firebase-rules.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase-tools": "^15.37.0",
+    "happy-dom": "^21.0.4",
+    "vite": "^6.4.1"
+  },
+  "dependencies": {
+    "@tesseract.js-data/spa": "^1.0.0",
+    "firebase": "^13.4.0",
+    "tesseract.js": "^7.0.0"
+  }
+}
