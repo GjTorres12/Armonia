@@ -31,7 +31,7 @@ La página inicial carga JS de ~104 kB sin comprimir (~32 kB gzip) y CSS de ~40 
 1. Publicar el archivo `firestore.rules` actualizado en el proyecto real; el commit de GitHub no despliega las reglas.
 2. Activar Firebase AI Logic con Gemini Developer API y App Check en `armonia-efa82`, confirmar cuota del plan Spark y probar fotos manuscritas autorizadas. La ruta se compiló y se validó su parser, pero no hubo llamada al proyecto real ni medición de exactitud.
 3. Probar la sesión en dos teléfonos físicos bajo la red del culto, reconexión, teclado/pedal Bluetooth y uso prolongado. La sincronización entre dos clientes de emulador sí se probó.
-4. Validar contraste, tamaños y navegación en Android/iPhone/tablet físicos. La captura visual de la versión publicada se documentará aparte cuando GitHub Pages propague el commit.
+4. La interfaz de escritorio publicada se inspeccionó con navegador real y se guardaron capturas del editor y escáner en el ZIP. Falta validar contraste, tamaños y navegación en Android/iPhone/tablet físicos.
 5. Confirmar en el navegador que los cantos personales existentes sobreviven a la actualización. El código conserva la clave y solo agrega otras para grupos; no se dispone de los datos del usuario para ejecutar una migración real.
 
 Esta auditoría no declara completada la lectura fiable de cualquier manuscrito ni el despliegue de reglas, que dependen de la consola y pruebas físicas.
