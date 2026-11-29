@@ -1,7 +1,7 @@
-# Publicación de prueba en GitHub Pages
+# Publicación de Armonía en GitHub Pages
 
-Subir el contenido de este proyecto a `GjTorres12/Armonia`, rama `main`. En Settings > Pages elegir Deploy from a branch, `main`, `/docs`. La carpeta docs contiene la compilación de Work con un pequeño script de configuración pública Firebase añadido al HTML; el mismo script se añadió al HTML fuente. No se ejecutó una nueva compilación ni se verificó la conexión real en esta sesión.
+Repositorio: `GjTorres12/Armonia`, rama `main`, carpeta `/docs`. El código fuente está en `src/`; la carpeta `docs/` contiene la compilación para Pages y manuales. Para regenerarla: `npm ci`, `npm test`, `npm run test:firebase`, `npx vite build --outDir docs --emptyOutDir false`. Elimina primero los archivos obsoletos de `docs/assets/` para que el service worker solo cachee la versión vigente. Conserva manuales y `docs/.nojekyll`.
 
-No utilizar datos reales hasta revisar las reglas y probar sesiones prolongadas. La regla de presencia exige joinedAt reciente en cada actualización; el cliente conserva joinedAt durante los latidos, por lo que tras 120 segundos puede fallar el latido. Se mantienen las reglas originales para que coincidan con las publicadas, pendientes de corrección y pruebas.
+No publiques claves privadas ni cuentas de servicio. La configuración web pública de Firebase está en `src/firebase-client.js`. Las reglas se publican por separado en Firebase Console o CLI; un commit en GitHub no actualiza automáticamente Firestore. Revisa [FIREBASE-CONFIGURACION.md](FIREBASE-CONFIGURACION.md) antes de invitar personas reales.
 
-Para posteriores compilaciones, ejecutar npm ci y npm run build, copiar el contenido de dist a docs y conservar .nojekyll y la documentación. No subir claves privadas, archivos de cuentas de servicio ni datos de usuarios.
+Después de cada actualización verifica la ruta `https://gjtorres12.github.io/Armonia/`, recarga tras la activación del nuevo service worker y comprueba que los cantos personales existentes continúen en el navegador. La separación de grupos añade claves nuevas sin eliminar `armonia-songs-v1`.

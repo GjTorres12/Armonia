@@ -1,41 +1,28 @@
-# Manual de usuario · Armonía local
+# Manual de usuario · Armonía
 
-## Antes de empezar
+## Empezar
 
-La información se guarda dentro del navegador en el que usas Armonía. Para tener una copia fuera del dispositivo, ve a **Administración local → Respaldo completo** y descarga el JSON. En digitalización, activa **Conservar las fotografías originales** solo si quieres almacenarlas localmente.
+Abre Armonía y toca **Cancionero**. Tres cantos ficticios sirven para practicar. Pulsa un canto para leerlo; usa **A+ / A−** para cambiar el tamaño, **Tono** para transponer y **Notación** para mostrar Do/Re/Mi o C/D/E. La biblioteca personal funciona en el dispositivo sin iniciar sesión.
 
-## Digitalizar una página
+## Crear un canto
 
-1. Abre **Escáner** y selecciona varias fotos o usa la cámara desde el selector del teléfono.
-2. Compara las miniaturas con el cuaderno.
-3. Si el navegador ofrece un detector de texto, pulsa **Intentar detector**. Comprueba y corrige toda letra detectada. El detector puede no estar disponible y no reconoce acordes manuscritos de manera garantizada.
-4. Escribe la letra en **Transcripción revisada**. No añadas acordes dudosos.
-5. Pulsa **Revisar en el editor musical** para corregir letra y colocar acordes a mano. Para conservar la digitalización, pulsa **Guardar digitalización**.
-6. En el historial pulsa **Comparar** para ver original y transcripción. Si no activaste la casilla, las imágenes originales no se conservaron.
+Toca **Nuevo canto**. Escribe título, autor, categoría y tonalidad. En cada línea escribe la letra; coloca el cursor o selecciona una sílaba y pulsa **+ Acorde**. Elige la nota, ajusta el acorde y guarda. Puedes añadir estrofas, coro, puente o final. El editor guarda automáticamente en este dispositivo; **Listo** vuelve al cancionero. En el menú de los tres puntos puedes duplicar o eliminar. Importa JSON/ChordPro y exporta JSON desde **Cancionero**. Imprime desde la vista de lectura.
 
-## Crear y editar cantos
+## Digitalizar el cuaderno
 
-En **Cancionero**, crea cantos, filtra por categoría/tono, busca texto o autor y marca favoritos. En el editor, selecciona palabra o sílaba y pulsa **＋ Acorde**. Puedes cambiar la posición, transponer en lectura, ajustar tamaño y notación, deshacer/rehacer, importar/exportar ChordPro o imprimir.
+1. En **Escáner** toma una foto o selecciona varias páginas. La casilla para conservar fotografías está desmarcada al inicio.
+2. **Reconocer letra impresa aquí** usa un modelo local. **Reconocer manuscrito con IA** envía fotos al servicio externo solo después de tu confirmación; necesita que el administrador active AI Logic.
+3. Compara siempre la foto con la propuesta. Corrige la letra en **Transcripción revisada**. Los posibles acordes se muestran para revisar, sin insertarse automáticamente.
+4. Pulsa **Revisar en el editor musical** y añade los acordes comprobados. **Guardar digitalización** conserva el texto y, solo si marcaste la casilla, las fotografías en este navegador.
 
-## Crear un grupo local
+## Compartir con el grupo
 
-Para equipos solo locales, **Mis grupos** permite guardar perfiles en este navegador; sus códigos no invitan teléfonos ni verifican identidad. Para colaboración real, abre **Administración → Firebase**, conecta un proyecto propio, crea una cuenta verificada y un grupo remoto. Genera una invitación, aprueba el ingreso solicitado y asigna la función. Antes de una sesión remota, comparte los cantos necesarios con el grupo; el envío de la biblioteca existente pide confirmación. Consulta [Firebase](FIREBASE-CONFIGURACION.md) para preparar Authentication, Firestore y reglas.
+En **Mi cuenta**, crea una cuenta con correo, confirma el mensaje recibido y entra. Crea un grupo o solicita ingreso con el enlace enviado por el director. Un administrador debe aprobarte. Selecciona **Usar este grupo**. La biblioteca del grupo se separa de tu biblioteca personal. Para enviar cantos personales usa **Compartir biblioteca local** y confirma. Solo dirección y administración editan cantos y repertorios compartidos; los demás leen. **Mis grupos** conserva además un perfil local; sus códigos locales no conectan teléfonos distintos.
 
-## Programar un culto
+## Preparar el culto y usar el modo en vivo
 
-En **Cultos**, indica título y fecha/hora, selecciona canciones y participantes. Cambia el tono de cada canción, usa flechas para cambiar orden o arrastra un renglón en navegadores de escritorio. **Duplicar** crea un repertorio reutilizable. **Compartir** envía/descarga un archivo JSON del repertorio; no sincroniza el grupo por red.
+En **Cultos**, programa fecha, repertorio y participantes. Cambia tonalidades y usa las flechas para ordenar en el teléfono; también puedes arrastrar en computadora. En **Alabanza en vivo**, director e integrantes del mismo grupo usan el mismo código de seis cifras. La dirección controla canto y sección, y los músicos ven los cambios. **Volver a sincronizar** consulta el estado actual. Se puede ampliar a pantalla completa y solicitar mantener la pantalla encendida cuando el navegador lo permita. Sin internet, sigue leyendo los cantos ya guardados; el indicador de conexión muestra la interrupción. Sin grupo en línea, el modo local solo comunica pestañas del mismo navegador.
 
-## Modo alabanza en vivo
+## Respaldo e instalación
 
-1. Abre **Alabanza en vivo**, ingresa el mismo código en las pestañas que quieres conectar y pulsa **Unirse / iniciar**.
-2. Elige canto y sección. Usa **Anterior/Siguiente**, las teclas de página/flechas, pantalla completa o Wake Lock si el navegador lo admite.
-3. Este candidato sincroniza pestañas del mismo origen y perfil mediante `BroadcastChannel`. No sincroniza teléfonos distintos ni a través de internet.
-4. Sin conexión a internet puedes seguir leyendo lo descargado; el estado de sincronización remota no está habilitado.
-
-## Instalar como PWA
-
-Sirve el proyecto por HTTPS o en `localhost`, abre el menú del navegador y elige **Instalar** o **Añadir a pantalla de inicio**. El service worker almacena archivos de la aplicación para volver a abrirla sin red después de una primera carga completa. Prueba en cada dispositivo porque la instalación depende del navegador.
-
-## Restaurar una copia
-
-Ve a **Administración local**, selecciona un respaldo Armonía JSON y restáuralo. Los cantos se añaden con nuevos IDs como copias para proteger los que ya están. Las fotos solo se restauran si fueron incluidas en el archivo. Conserva el respaldo en lugar seguro.
+En **Mi cuenta y respaldos**, descarga una copia JSON regularmente. Al restaurar, los cantos se añaden como copias. Si necesitas conservar fotos, marca **Incluir fotografías** antes de descargar. Instala la PWA desde el botón o el menú del navegador. Los datos locales dependen del almacenamiento de ese navegador; no borres sus datos sin un respaldo.

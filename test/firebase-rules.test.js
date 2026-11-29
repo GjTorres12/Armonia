@@ -2,7 +2,7 @@ import test, {before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
-import {doc,setDoc,getDoc,onSnapshot,Timestamp} from 'firebase/firestore';
+import {doc,setDoc,getDoc,onSnapshot,Timestamp,updateDoc} from 'firebase/firestore';
 import {initializeApp,deleteApp} from 'firebase/app';
 import {getAuth,connectAuthEmulator,createUserWithEmailAndPassword,signOut,signInWithEmailAndPassword,sendEmailVerification,applyActionCode,sendPasswordResetEmail,confirmPasswordReset} from 'firebase/auth';
 import {Window} from 'happy-dom';
@@ -43,6 +43,12 @@ test('Firebase Emulator: aislamiento entre grupos, permisos de dirección y pres
   const now=Timestamp.now();
   await assertSucceeds(setDoc(doc(musician,'groups','iglesia-a','sessions','123456','presence','musico-a'),{uid:'musico-a',role:'pianist',joinedAt:now,lastSeen:now}));
   await assertFails(setDoc(doc(musician,'groups','iglesia-a','sessions','123456','presence','admin-a'),{uid:'admin-a',role:'admin',joinedAt:now,lastSeen:now}));
+ });
+ await t.test('latido de presencia sigue permitido después de dos minutos',async()=>{
+  await env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),'groups','iglesia-a','sessions','123456','presence','musico-a'),{uid:'musico-a',role:'pianist',joinedAt:Timestamp.fromMillis(Date.now()-180000),lastSeen:Timestamp.fromMillis(Date.now()-60000)}));
+  const musician=env.authenticatedContext('musico-a',{email_verified:true}).firestore();
+  await assertSucceeds(updateDoc(doc(musician,'groups','iglesia-a','sessions','123456','presence','musico-a'),{lastSeen:Timestamp.now()}));
+  await assertFails(updateDoc(doc(musician,'groups','iglesia-a','sessions','123456','presence','musico-a'),{joinedAt:Timestamp.now()}));
  });
  await t.test('solo administración aprueba solicitudes de integrantes',async()=>{
   const admin=env.authenticatedContext('admin-a',{email_verified:true}).firestore(),musician=env.authenticatedContext('musico-a',{email_verified:true}).firestore();

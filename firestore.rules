@@ -56,7 +56,7 @@ service cloud.firestore {
         allow delete: if admin(groupId);
         match /presence/{uid} {
           allow read: if member(groupId);
-          allow create, update: if member(groupId) && uid == request.auth.uid
+          allow create: if member(groupId) && uid == request.auth.uid
             && request.resource.data.keys().hasOnly(['uid','role','joinedAt','lastSeen'])
             && request.resource.data.uid == uid
             && request.resource.data.role == groupRole(groupId)
@@ -64,6 +64,14 @@ service cloud.firestore {
             && request.resource.data.lastSeen is timestamp
             && request.resource.data.joinedAt > request.time - duration.value(120, 's')
             && request.resource.data.joinedAt < request.time + duration.value(30, 's')
+            && request.resource.data.lastSeen > request.time - duration.value(120, 's')
+            && request.resource.data.lastSeen < request.time + duration.value(30, 's');
+          allow update: if member(groupId) && uid == request.auth.uid
+            && request.resource.data.keys().hasOnly(['uid','role','joinedAt','lastSeen'])
+            && request.resource.data.uid == uid
+            && request.resource.data.role == groupRole(groupId)
+            && request.resource.data.joinedAt == resource.data.joinedAt
+            && request.resource.data.lastSeen is timestamp
             && request.resource.data.lastSeen > request.time - duration.value(120, 's')
             && request.resource.data.lastSeen < request.time + duration.value(30, 's');
           allow delete: if member(groupId) && uid == request.auth.uid;

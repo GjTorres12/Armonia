@@ -1,39 +1,26 @@
-# Firebase en Armonía
+# Configuración de Firebase · Armonía
 
-Armonía puede trabajar localmente sin cuentas. Para colaboración entre dispositivos, se conecta a un proyecto Firebase que administra la iglesia. Esta entrega no incluye credenciales, no despliega reglas y no se conecta a un proyecto real.
+La aplicación trae la configuración **pública** del proyecto `armonia-efa82`. No contiene claves privadas. Authentication con correo y Firestore se inicializan al entrar en **Mi cuenta**; se exige correo verificado para usar grupos. Los datos compartidos se guardan en `groups/{groupId}/songs`, `services` y `sessions`. Realtime Database permanece denegada por `database.rules.json` porque la sesión en vivo usa Firestore.
 
-## Servicios realmente utilizados
+## Publicar las reglas corregidas
 
-- **Firebase Authentication:** correo y contraseña, verificación de correo y recuperación. Los grupos requieren cuenta verificada.
-- **Cloud Firestore:** grupos y miembros, invitaciones temporales, cantos y repertorios compartidos, estado de la sesión en vivo y presencia con latido de 30 segundos. El conteo ignora presencias sin latido reciente.
-- **Realtime Database:** desactivado. `database.rules.json` bloquea lectura y escritura; la aplicación no inicializa el SDK. El modo en vivo utiliza Firestore porque sus reglas pueden validar la membresía y el rol con documentos del mismo grupo. Para introducir RTDB se necesita una fuente de roles confiable del lado servidor y repetir las pruebas de reglas.
+La presencia de la sesión necesita actualizar `lastSeen` después de dos minutos sin cambiar `joinedAt`. El archivo [firestore.rules](../firestore.rules) incluye esta corrección; **los tests de emulador no publican reglas en producción**. Con acceso administrativo al proyecto, en Firebase Console → Firestore Database → Rules pega el contenido completo del archivo, publica y comprueba el historial. Como alternativa, con Firebase CLI autenticado y proyecto seleccionado explícitamente: `firebase deploy --only firestore:rules --project armonia-efa82`. No ejecutes un despliegue a otro proyecto por accidente. Las reglas de RTDB siguen cerradas.
 
-## Preparación de un proyecto
+Después, usa dos cuentas ficticias verificadas: crea un grupo con la primera, invita y aprueba la segunda; prueba lectura y paso en vivo con dos dispositivos. La suite local `npm run test:firebase` usa exclusivamente el proyecto demo de emuladores, no datos reales.
 
-1. En Firebase crea un proyecto y agrega una aplicación web. Habilita Authentication con correo/contraseña y crea Firestore.
-2. En Firestore publica `firestore.rules`. Mantén `database.rules.json` con denegación total mientras RTDB no esté implementado.
-3. En Armonía abre **Administración → Firebase** e ingresa `apiKey`, `authDomain`, `projectId` y `appId` de la aplicación web. Son identificadores públicos del cliente; **nunca pegues claves de cuenta de servicio, contraseñas administrativas ni secretos**.
-4. Crea una cuenta, abre el correo de verificación y vuelve a Armonía. Pulsa **Ya verifiqué** si la pantalla aún muestra el estado anterior.
-5. Crea un grupo remoto. Para importar biblioteca o repertorios que ya estaban guardados localmente, toca el botón correspondiente y confirma explícitamente el envío.
-6. Un integrante crea su cuenta, abre una invitación vigente y solicita ingreso. La administración aprueba su membresía y función.
-7. En cada dispositivo, inicia sesión, selecciona el grupo y activa **Alabanza en vivo**. El director puede iniciar la sesión con un código de seis cifras; los demás se unen con ese código. Firestore propaga el canto, sección y línea.
+## Reconocimiento de manuscritos con IA
 
-Las canciones y repertorios nuevos se sincronizan mientras el grupo remoto está activo. Las fotos del escáner permanecen en IndexedDB del dispositivo y no se envían a Firebase. Sin red se mantiene la copia local; la sincronización se reanuda cuando Firestore restablece la conexión.
+El botón **Reconocer manuscrito con IA** llama de verdad al SDK `firebase/ai` con Gemini 2.5 Flash. Nunca incluye un token de servidor en la PWA. Para activarlo, en Firebase Console → AI Services → AI Logic configura **Gemini Developer API** para `armonia-efa82`; revisa modelo disponible, cuota gratuita y las condiciones del plan Spark antes de usarlo. Registra la app web en **App Check**, configura reCAPTCHA Enterprise según las indicaciones de Firebase y habilita la exigencia de App Check para AI Logic cuando la prueba funcione. La configuración pública de la app no sustituye esta protección. No añadas facturación ni cambies a Blaze para probar esta función sin decisión expresa.
 
-## Pruebas locales con Emulator Suite
+Cada foto se envía únicamente al pulsar el botón y confirmar el aviso. Se admiten JPG, PNG o WebP hasta 4 MB por página. La respuesta es una **propuesta** de líneas y posibles acordes; la persona debe comparar la foto y corregir todo. Los acordes detectados no se colocan automáticamente. La transcripción manual y el reconocimiento local de texto impreso siguen disponibles si AI Logic no está activado o llega a su límite.
 
-```sh
-npm ci
-npm run test:firebase
-```
+## Almacenamiento y privacidad
 
-El comando usa únicamente el proyecto demo `demo-armonia-tests` y arranca Auth en el puerto 9099 y Firestore en 8080. No contacta un proyecto Firebase real. La suite comprueba aislamiento entre iglesias, permisos de roles, presencia propia, recepción de una actualización en tiempo real, alta y verificación de cuenta, recuperación de contraseña y operaciones de la aplicación para grupos, cantos, repertorios y sesiones.
+La biblioteca personal permanece en `armonia-songs-v1`; la de cada grupo usa una clave local separada y Firestore. Los repertorios también se separan por grupo. Compartir una biblioteca personal requiere confirmación; activar un grupo no envía automáticamente sus cantos personales. Las fotos del historial se conservan en IndexedDB solo al marcar la casilla. El reconocimiento con IA transmite temporalmente la imagen al proveedor; no equivale a conservarla en Firestore. En un dispositivo compartido, cierra sesión y utiliza el respaldo/exportación antes de borrar datos del navegador. El almacenamiento local del navegador no es un cifrado de dispositivo.
 
-Para abrir la app contra esos emuladores, inicia `firebase emulators:start --only auth,firestore --project demo-armonia-tests`, configura `emulatorHost` como `127.0.0.1` en Administración y usa la PWA desde la misma computadora. En un teléfono reemplaza esa dirección por la IP privada de la computadora dentro de una red de pruebas confiable. No expongas puertos de emuladores a Internet.
+## Límites verificados
 
-## Límites antes del uso real
-
-- Hace falta conectar el proyecto de la iglesia, publicar reglas y revisar su configuración y cuotas.
-- La sincronización entre dispositivos se comprobó con emuladores locales, no sobre una instancia productiva ni teléfonos reales.
-- RTDB no se usa; Firestore cubre las funciones remotas verificadas.
-- No se ha configurado App Check ni un servidor de confianza. Las reglas limitan el acceso a los datos, pero antes de invitar usuarios reales hay que revisar la consola y restringir las claves de cliente por dominio cuando corresponda.
+- Las reglas y el cliente pasaron pruebas de aislamiento y sincronización en Auth/Firestore Emulator.
+- No se probó AI Logic contra el proyecto real ni se confirmó la activación del servicio o App Check.
+- No se probó todavía el despliegue de reglas en el proyecto real ni una sesión con dos teléfonos físicos.
+- Las funciones del SDK Firestore descargan un paquete considerable cuando se entra en la cuenta; la biblioteca local se carga antes y sin él.
