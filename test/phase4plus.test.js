@@ -34,7 +34,9 @@ test('cuaderno inicia en el primer canto, pasa de sección y libera la sesión a
     browser.document.querySelector('#live-join').click();
     await new Promise(resolve=>setTimeout(resolve,30));
     assert.equal(browser.document.querySelector('#live-join').textContent,'Salir de sesión');
+    const sheet=browser.document.querySelector('#live-sheet');
     browser.document.querySelector('#live-next').click();
+    assert.equal(browser.document.querySelector('#live-sheet'),sheet,'el pase conserva la hoja y sus eventos');
     assert.match(browser.document.querySelector('#live-sheet').textContent,/Segunda página/);
     browser.document.querySelector('#live-exit').click();assert.equal(exited,true);
     assert.equal(browser.ononline,null);assert.equal(browser.onoffline,null);
@@ -83,6 +85,7 @@ test('la configuración Firebase valida HTTPS y todos los campos antes de inicia
   const base={apiKey:'public-key',authDomain:'demo.firebaseapp.com',projectId:'demo',appId:'1:123:web:abc'};
   assert.equal(validateFirebaseConfig(base).projectId,'demo');
   assert.equal(validateFirebaseConfig({...base,emulatorHost:'127.0.0.1'}).emulatorHost,'127.0.0.1');
+  assert.throws(()=>validateFirebaseConfig({...base,emulatorHost:'firebase.example.test'}),/solo puede ejecutarse/);
   assert.throws(()=>validateFirebaseConfig({...base,appId:''}),/Completa/);
 });
 

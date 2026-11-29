@@ -115,7 +115,7 @@ test('tres clientes independientes reciben páginas, canto y reconexión en el e
 });
 
 test('Firebase client: crea grupo, comparte cantos y repertorios y publica la sesión',{skip:!enabled},async()=>{
- const browser=new Window();globalThis.localStorage=browser.localStorage;
+ const browser=new Window();globalThis.localStorage=browser.localStorage;globalThis.location=browser.location;
  const client=await import('../src/firebase-client.js'),music=await import('../src/music.js'),email=`armonia-client-${Date.now()}@example.test`;
  let stopSongs=null,stopServices=null,live=null,app=null;
  try{
@@ -128,5 +128,21 @@ test('Firebase client: crea grupo, comparte cantos y repertorios y publica la se
   const service={id:'culto-integration',title:'Culto emulador',date:'2026-12-06T10:00',songIds:[song.id],songKeys:{[song.id]:'C'},participants:[],updatedAt:Date.now()};await client.saveCloudService(group.id,service);
   const seenService=new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('No llegó el repertorio guardado al listener')),5000);client.startCloudServiceSync(group.id,items=>{if(items.some(x=>x.id===service.id)){clearTimeout(timeout);resolve(items.find(x=>x.id===service.id))}},reject).then(stop=>stopServices=stop).catch(reject)});assert.equal((await seenService).title,'Culto emulador');
   live=await client.startCloudLiveSession(group.id,'246810');await live.publish({songId:song.id,section:0,line:0});assert.equal(client.getActiveGroupRole(),'admin');
- }finally{stopSongs?.();stopServices?.();await live?.close().catch(()=>{});const appToDelete=(await import('firebase/app')).getApps().find(x=>x.name==='armonia-workspace');if(appToDelete)await (await import('firebase/app')).deleteApp(appToDelete);await browser.happyDOM.abort();delete globalThis.localStorage}
+  const invite=await client.createGroupInvite(group.id);await live.close();live=null;
+  await client.signOut();
+  const musicianEmail=`armonia-musico-${Date.now()}@example.test`;
+  await client.createAccount(musicianEmail,'ArmoniaPass123!');
+  const invitations=await (await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-armonia-tests/oobCodes')).json();
+  const musicianCode=invitations.oobCodes.find(x=>x.email===musicianEmail&&x.requestType==='VERIFY_EMAIL');
+  assert.ok(musicianCode?.oobCode);await applyActionCode(auth,musicianCode.oobCode);await auth.currentUser.reload();await auth.currentUser.getIdToken(true);
+  const pending=await client.joinGroupWithInvite(invite.token);assert.equal(pending.status,'pending');
+  assert.equal((await client.listCloudGroups()).length,0);
+  await client.signOut();await client.signIn(email,'ArmoniaPass123!');
+  assert.equal((await client.listPendingMembers(group.id)).length,1);
+  await client.approveGroupMember(group.id,(await client.listPendingMembers(group.id))[0].uid,'pianist');
+  await client.signOut();await client.signIn(musicianEmail,'ArmoniaPass123!');
+  assert.equal((await client.listCloudGroups()).length,1);
+  await client.selectCloudGroup(group.id);assert.equal(client.getActiveGroupRole(),'pianist');
+  await assert.rejects(client.saveCloudSong(group.id,music.freshSong('Edición prohibida')));
+ }finally{stopSongs?.();stopServices?.();await live?.close().catch(()=>{});const appToDelete=(await import('firebase/app')).getApps().find(x=>x.name==='armonia-workspace');if(appToDelete)await (await import('firebase/app')).deleteApp(appToDelete);await browser.happyDOM.abort();delete globalThis.localStorage;delete globalThis.location}
 });

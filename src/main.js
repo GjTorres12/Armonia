@@ -1,4 +1,5 @@
 import './style.css';
+import {reconcileCloudRecords} from './cloud-merge.js';
 import {STORE,CATEGORIES,KEYS,pitchOf,parseChord,transposeSong,normalizeForSave,chordProExport,chordProImport,renderChordLine,displayChord,newId,upgradeSong} from './music.js';
 import {loadSongs,persistSongs as localPersistSongs,createSong,duplicateSong} from './store.js';
 import {EditHistory} from './history.js';
@@ -7,7 +8,7 @@ import {getActiveGroupId,canUseCachedGroup,selectCloudGroup,initializeFirebase,a
 const icon=(n)=>({home:'⌂',music:'♫',calendar:'▦',groups:'♧',search:'⌕',heart:'♡',plus:'+',download:'↓',upload:'↑',print:'▤',undo:'↶',redo:'↷',trash:'⌫',edit:'✎',close:'×',back:'←',check:'✓',note:'♪'})[n]||'•';
 let songs=loadSongs(),favorites=new Set(JSON.parse(localStorage.getItem('armonia-favorites-v1')||'[]')),recents=JSON.parse(localStorage.getItem('armonia-recents-v1')||'[]');
 let page='inicio',readerPage=0,query='',category='Todos',keyFilter='Todas',editorId=null,draft=null,readerId=null,transposedKey=null,notation='american',fontSize=22,toastTimer,saveTimer,editHistory=new EditHistory(),selectedLine=null,selectedChord=null;
-let cloudUnsubscribe=null,cloudSignatures=new Map(),cloudSongIds=new Set(),applyingRemote=false,cloudGeneration=0,authRestoreStarted=false;
+let cloudUnsubscribe=null,cloudSignatures=new Map(),cloudSongIds=new Set(),pendingSongDeletes=new Set(),songDeleteInFlight=new Set(),applyingRemote=false,cloudGeneration=0,authRestoreStarted=false;
 let songScope='local';
 const scopedSongKey=groupId=>`armonia-group-songs-v1:${groupId}`;
 function persistScopedSongs(records){if(songScope==='local')localPersistSongs(records);else localStorage.setItem(scopedSongKey(songScope),JSON.stringify(records))}
@@ -17,8 +18,76 @@ function mayEditSongs(){return songScope==='local'||['admin','director'].include
 function currentSong(){return songs.find(s=>s.id===readerId)}
 function crumb(){return ({inicio:'Inicio',library:'Cancionero',favorites:'Favoritos',reader:'Lectura',scanner:'Escáner',groups:'Mis grupos',services:'Cultos',live:'Alabanza en vivo',admin:'Administración'})[page]||'Armonía'}
 function persistPrefs(){localStorage.setItem('armonia-favorites-v1',JSON.stringify([...favorites]));localStorage.setItem('armonia-recents-v1',JSON.stringify(recents))}
-function persistSongs(records){persistScopedSongs(records);if(applyingRemote||songScope==='local'||!getActiveGroupId())return;const groupId=getActiveGroupId(),current=new Map(records.map(song=>[song.id,JSON.stringify(song)]));for(const song of records){const signature=current.get(song.id);if(cloudSignatures.get(song.id)===signature)continue;const generation=cloudGeneration;saveCloudSong(groupId,song).then(()=>{if(generation===cloudGeneration){cloudSignatures.set(song.id,signature);cloudSongIds.add(song.id)}}).catch(error=>{if(generation===cloudGeneration)toast(`Guardado local; nube pendiente: ${error.message}`)})}for(const id of [...cloudSongIds]){if(current.has(id))continue;const generation=cloudGeneration;deleteCloudSong(groupId,id).then(()=>{if(generation===cloudGeneration){cloudSignatures.delete(id);cloudSongIds.delete(id)}}).catch(error=>{if(generation===cloudGeneration)toast(`No se pudo borrar la copia remota: ${error.message}`)})}}
-async function startCloudSongSync({uploadExisting=false}={}){const groupId=getActiveGroupId();if(!groupId||!firebaseStatus().user?.emailVerified){toast('Verifica tu correo y elige un grupo.');return}cloudUnsubscribe?.();switchSongScope(groupId);cloudSignatures.clear();cloudSongIds.clear();cloudGeneration++;const generation=cloudGeneration;try{cloudUnsubscribe=await subscribeCloudSongs(groupId,remote=>{if(generation!==cloudGeneration)return;const priorCloudIds=new Set(cloudSongIds),localById=new Map(songs.map(x=>[x.id,x])),remoteById=new Map(remote.map(x=>[x.id,x])),merged=[],toUpload=[];for(const id of new Set([...localById.keys(),...remoteById.keys()])){const local=localById.get(id),cloud=remoteById.get(id);if(!local){merged.push(cloud);cloudSignatures.set(id,JSON.stringify(cloud));continue}if(!cloud){if(priorCloudIds.has(id)){cloudSignatures.delete(id);continue}merged.push(local);const signature=JSON.stringify(local);cloudSignatures.set(id,signature);if(uploadExisting)toUpload.push(local);continue}const l=Number(local.updatedAt)||0,c=Number(cloud.updatedAt)||0;if(l>c){merged.push(local);cloudSignatures.set(id,JSON.stringify(cloud));toUpload.push(local)}else{merged.push(cloud);cloudSignatures.set(id,JSON.stringify(cloud))}}cloudSongIds=new Set(remoteById.keys());applyingRemote=true;songs=merged;persistScopedSongs(songs);applyingRemote=false;for(const song of toUpload){const signature=JSON.stringify(song);saveCloudSong(groupId,song).then(()=>{if(generation===cloudGeneration){cloudSignatures.set(song.id,signature);cloudSongIds.add(song.id)}}).catch(error=>{if(generation===cloudGeneration)toast(`Canto local pendiente de nube: ${error.message}`)})}const badge=document.querySelector('.offline');if(badge)badge.textContent=navigator.onLine?'Grupo activo':'Sin conexión';if(page!=='editor')draw()},error=>{if(generation===cloudGeneration)toast(`Sincronización detenida: ${error.message}`)});toast(uploadExisting?'Biblioteca local enviada al grupo':'Cancionero conectado al grupo')}catch(error){applyingRemote=false;toast(`No se pudo sincronizar: ${error.message}`)}}
+const cloudKnownKey=groupId=>`armonia-cloud-known-songs-v1:${groupId}`;
+const cloudDeletedKey=groupId=>`armonia-cloud-deleted-songs-v1:${groupId}`;
+function storedIds(key){try{return new Set(JSON.parse(localStorage.getItem(key)||'[]'))}catch{return new Set()}}
+function queueCloudSongDelete(groupId,id,generation){
+ if(songDeleteInFlight.has(id))return;
+ songDeleteInFlight.add(id);
+ deleteCloudSong(groupId,id).then(()=>{
+  if(generation===cloudGeneration)cloudSignatures.delete(id);
+ }).catch(error=>{if(generation===cloudGeneration)toast(`No se pudo borrar la copia remota: ${error.message}`)})
+ .finally(()=>songDeleteInFlight.delete(id));
+}
+function persistSongs(records){
+ persistScopedSongs(records);
+ if(applyingRemote||songScope==='local'||!getActiveGroupId())return;
+ const groupId=getActiveGroupId(),generation=cloudGeneration;
+ const current=new Map(records.map(song=>[song.id,JSON.stringify(song)]));
+ for(const song of records){
+  const signature=current.get(song.id);if(cloudSignatures.get(song.id)===signature)continue;
+  saveCloudSong(groupId,song).then(()=>{
+   if(generation!==cloudGeneration)return;
+   cloudSignatures.set(song.id,signature);cloudSongIds.add(song.id);
+   localStorage.setItem(cloudKnownKey(groupId),JSON.stringify([...cloudSongIds]));
+   if(!songs.some(x=>x.id===song.id)){
+    pendingSongDeletes.add(song.id);
+    localStorage.setItem(cloudDeletedKey(groupId),JSON.stringify([...pendingSongDeletes]));
+    queueCloudSongDelete(groupId,song.id,generation);
+   }
+  }).catch(error=>{if(generation===cloudGeneration)toast(`Guardado local; nube pendiente: ${error.message}`)});
+ }
+ for(const id of cloudSongIds){
+  if(current.has(id))continue;
+  pendingSongDeletes.add(id);
+  queueCloudSongDelete(groupId,id,generation);
+ }
+ localStorage.setItem(cloudDeletedKey(groupId),JSON.stringify([...pendingSongDeletes]));
+}
+async function startCloudSongSync({uploadExisting=false}={}){
+ const groupId=getActiveGroupId();
+ if(!groupId||!firebaseStatus().user?.emailVerified){toast('Verifica tu correo y elige un grupo.');return}
+ cloudUnsubscribe?.();switchSongScope(groupId);
+ cloudSignatures.clear();cloudSongIds=storedIds(cloudKnownKey(groupId));
+ pendingSongDeletes=storedIds(cloudDeletedKey(groupId));songDeleteInFlight.clear();
+ cloudGeneration++;const generation=cloudGeneration;
+ try{
+  cloudUnsubscribe=await subscribeCloudSongs(groupId,(remote,fromCache,invalidIds=[])=>{
+   if(generation!==cloudGeneration)return;
+   const protectedRemote=[...remote,...songs.filter(x=>invalidIds.includes(x.id)&&!remote.some(y=>y.id===x.id))];
+   const result=reconcileCloudRecords(songs,protectedRemote,{knownIds:cloudSongIds,pendingDeletes:pendingSongDeletes,fromCache,shareLocal:uploadExisting});
+   cloudSongIds=new Set(result.knownIds);pendingSongDeletes=new Set(result.pendingDeletes);
+   localStorage.setItem(cloudKnownKey(groupId),JSON.stringify([...cloudSongIds]));
+   localStorage.setItem(cloudDeletedKey(groupId),JSON.stringify([...pendingSongDeletes]));
+   const remoteById=new Map(protectedRemote.map(x=>[x.id,x]));
+   for(const [id,cloud] of remoteById)cloudSignatures.set(id,JSON.stringify(cloud));
+   for(const id of result.retryDeletes)queueCloudSongDelete(groupId,id,generation);
+   const changed=JSON.stringify(result.merged)!==JSON.stringify(songs);
+   applyingRemote=true;songs=result.merged;if(changed)persistScopedSongs(songs);applyingRemote=false;
+   for(const song of result.toUpload){
+    const signature=JSON.stringify(song);
+    saveCloudSong(groupId,song).then(()=>{
+     if(generation!==cloudGeneration)return;
+     cloudSignatures.set(song.id,signature);cloudSongIds.add(song.id);
+     localStorage.setItem(cloudKnownKey(groupId),JSON.stringify([...cloudSongIds]));
+    }).catch(error=>{if(generation===cloudGeneration)toast(`Canto local pendiente de nube: ${error.message}`)});
+   }
+   const badge=document.querySelector('.offline');if(badge)badge.textContent=navigator.onLine?'Grupo activo':'Sin conexión';
+   if(changed&&page!=='editor')draw();
+  },error=>{if(generation===cloudGeneration)toast(`Sincronización detenida: ${error.message}`)});
+  toast(uploadExisting?'Biblioteca local enviada al grupo':'Cancionero conectado al grupo');
+ }catch(error){applyingRemote=false;toast(`No se pudo sincronizar: ${error.message}`)}
+}
 function saveDraftNow(){if(!draft)return;try{draft=normalizeForSave(draft);const i=songs.findIndex(s=>s.id===draft.id);if(i<0)songs.push(structuredClone(draft));else songs[i]=structuredClone(draft);persistSongs(songs);document.querySelector('.save-status')?.replaceChildren(document.createTextNode('Guardado en este dispositivo'))}catch(e){toast(e.message)}}
 function scheduleSave(){const status=document.querySelector('.save-status');if(status)status.textContent='Guardando…';clearTimeout(saveTimer);saveTimer=setTimeout(saveDraftNow,450)}
 function snapshot(){editHistory.record(draft)}
@@ -75,7 +144,7 @@ async function restoreCloudSession(){
   window.addEventListener('online',()=>{const user=firebaseStatus().user;if(user?.emailVerified)void resume(user)});
  }catch(error){toast(`Firebase pendiente: ${error.message}`)}
 }
-function draw(){window.__armoniaPage=()=>page;window.__armoniaDraw=draw;window.__armoniaSetRoute=(value)=>{page=value;draw();if(value==='live')enterLiveFullscreen()};window.__armoniaStartCloudSync=startCloudSongSync;window.__armoniaStopCloudSync=()=>{cloudGeneration++;cloudUnsubscribe?.();cloudUnsubscribe=null;cloudSignatures.clear();cloudSongIds.clear();switchSongScope('local')};window.__armoniaGetLocalSongCount=()=>loadSongs().length;window.__armoniaShareLocalSongs=async()=>{if(!mayEditSongs())throw Error('Solo la dirección puede compartir cantos.');if(songScope==='local')throw Error('Elige un grupo antes de compartir.');const local=loadSongs(),byId=new Map(songs.map(song=>[song.id,song]));for(const song of local)if(!byId.has(song.id))byId.set(song.id,song);songs=[...byId.values()];persistScopedSongs(songs);await startCloudSongSync({uploadExisting:true})};window.__armoniaImportSong=(song)=>{if(!mayEditSongs())return toast('Elige tu biblioteca local para crear cantos.');songs.push(song);persistSongs(songs);openEditor(song.id)};window.__armoniaReplaceSongs=(next)=>{if(!mayEditSongs())return toast('Solo la dirección puede restaurar cantos del grupo.');songs=next;persistSongs(songs)};window.__armoniaToast=toast;document.body.classList.toggle('live-immersive',page==='live');document.querySelector('#app').innerHTML=shell();bind();restoreCloudSession()}
+function draw(){window.__armoniaPage=()=>page;window.__armoniaDraw=draw;window.__armoniaSetRoute=(value)=>{page=value;draw();if(value==='live')enterLiveFullscreen()};window.__armoniaStartCloudSync=startCloudSongSync;window.__armoniaStopCloudSync=()=>{cloudGeneration++;cloudUnsubscribe?.();cloudUnsubscribe=null;cloudSignatures.clear();cloudSongIds.clear();pendingSongDeletes.clear();songDeleteInFlight.clear();switchSongScope('local')};window.__armoniaGetLocalSongCount=()=>loadSongs().length;window.__armoniaShareLocalSongs=async()=>{if(!mayEditSongs())throw Error('Solo la dirección puede compartir cantos.');if(songScope==='local')throw Error('Elige un grupo antes de compartir.');const local=loadSongs(),byId=new Map(songs.map(song=>[song.id,song]));for(const song of local)if(!byId.has(song.id))byId.set(song.id,song);songs=[...byId.values()];persistScopedSongs(songs);await startCloudSongSync({uploadExisting:true})};window.__armoniaImportSong=(song)=>{if(!mayEditSongs())return toast('Elige tu biblioteca local para crear cantos.');songs.push(song);persistSongs(songs);openEditor(song.id)};window.__armoniaReplaceSongs=(next)=>{if(!mayEditSongs())return toast('Solo la dirección puede restaurar cantos del grupo.');songs=next;persistSongs(songs)};window.__armoniaToast=toast;document.body.classList.toggle('live-immersive',page==='live');document.querySelector('#app').innerHTML=shell();bind();restoreCloudSession()}
 window.addEventListener('beforeunload',()=>{if(draft)saveDraftNow()});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();page='library';draw();document.querySelector('#search')?.focus()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}if(e.key==='Escape'){document.querySelector('[data-modal]')?.remove();document.querySelector('[data-chordpro-modal]')?.remove();document.querySelector('.popup-menu')?.remove()}});
 localStorage.removeItem('armonia-theme');bootstrapPwa();draw();
