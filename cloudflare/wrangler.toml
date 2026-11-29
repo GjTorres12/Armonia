@@ -1,0 +1,9 @@
+name = "armonia-api"
+main = "worker.mjs"
+compatibility_date = "2026-11-29"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "armonia-db"
+database_id = "330245ff-2252-49e8-a3f0-63279c473bc7"
