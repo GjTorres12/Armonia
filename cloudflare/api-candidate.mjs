@@ -69,8 +69,8 @@ export default {async fetch(req,env){
       if(p[1]==='recover'){
         need(password.length>=12&&typeof b.recoveryCode==='string'&&/^[a-f0-9]{64}$/.test(b.recoveryCode),400,'Datos de recuperación inválidos.');
         const old=await digest(b.recoveryCode),salt=random(),nextCode=random(),hash=await passwordHash(password,salt,env.AUTH_PEPPER);
-        const r=await run(db,'UPDATE accounts SET password_hash=?,salt=?,recovery_hash=?,password_version=password_version+1 WHERE username=? AND recovery_hash=? AND disabled=0',hash,salt,await digest(nextCode),name,old);
-        need(r.meta.changes===1,401,'Usuario o código de recuperación incorrectos.');
+        const updated=await one(db,'UPDATE accounts SET password_hash=?,salt=?,recovery_hash=?,password_version=password_version+1 WHERE username=? AND recovery_hash=? AND disabled=0 RETURNING id',hash,salt,await digest(nextCode),name,old);
+        need(updated?.id,401,'Usuario o código de recuperación incorrectos.');
         return json({ok:true,recoveryCode:nextCode});
       }
       const u=await one(db,'SELECT * FROM accounts WHERE username=?',name);
