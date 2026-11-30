@@ -138,21 +138,68 @@ export async function connectCloudServices({shareLocal=false}={}){
 async function firebaseCloudGroups(){const state=document.querySelector('#firebase-state'),select=document.querySelector('#fb-group-select');if(!select)return;try{const list=await listCloudGroups(),active=getActiveGroupId();select.innerHTML='<option value="">Selecciona grupo</option>'+list.map(g=>`<option value="${e(g.id)}" ${g.id===active?'selected':''}>${e(g.name)} · ${e(g.role)}</option>`).join('');state.textContent=`Tienes ${list.length} grupo(s) disponible(s)`;await firebasePending()}catch(err){if(state)state.textContent=`Conexión: ${err.message}`}}
 const roleOptions=(current='member')=>[['member','Integrante'],['director','Director de alabanza'],['pianist','Pianista'],['guitarist','Guitarrista'],['bassist','Bajista'],['drummer','Baterista'],['lead-vocal','Cantante principal'],['second-vocal','Segunda voz'],['third-vocal','Tercera voz']].map(([v,l])=>`<option value="${v}" ${v===current?'selected':''}>${l}</option>`).join('');
 function renderActiveMember(m){
- const uid=e(m.uid),role=e(m.role),name=e(m.displayName||m.uid);let actions='';
+ const uid=e(m.uid),role=e(m.role),name=e(m.displayName||m.uid);
+ let actions='';
  if(m.canManage&&m.role!=='admin')actions+='<label>Función <select data-fb-role-edit="'+uid+'">'+roleOptions(m.role)+'</select></label><button class="outline" data-fb-save-role="'+uid+'">Guardar función</button>';
  if(m.canRemove)actions+='<button class="danger-text" data-fb-revoke="'+uid+'">Revocar acceso</button>';
  else if(m.role==='admin')actions+='<small>Administración principal</small>';
  return '<div class="pending-member"><span>'+name+' · '+role+'</span>'+actions+'</div>';
 }
+function renderPendingMember(m){
+ const uid=e(m.uid),name=e(m.displayName||m.uid);
+ const approval=m.canApprove?'<label>Función <select data-fb-role="'+uid+'">'+roleOptions()+'</select></label><button class="soft" data-fb-approve="'+uid+'">Aprobar</button>':'<small>Pendiente de administración</small>';
+ return '<div class="pending-member"><span>'+name+'</span>'+approval+'</div>';
+}
 async function firebasePending(){
- const groupId=document.querySelector('#fb-group-select')?.value,pendingHost=document.querySelector('#fb-pending-members'),activeHost=document.querySelector('#fb-active-members');
+ const groupId=document.querySelector('#fb-group-select')?.value;
+ const pendingHost=document.querySelector('#fb-pending-members');
+ const activeHost=document.querySelector('#fb-active-members');
  if(!groupId){if(pendingHost)pendingHost.innerHTML='';if(activeHost)activeHost.innerHTML='';return}
  try{
   const pending=await listPendingMembers(groupId);
-  if(pendingHost){pendingHost.innerHTML=pending.length?`<h4>Solicitudes pendientes</h4>${pending.map(m=>`<div class="pending-member"><span>${e(m.displayName||m.uid)}</span>${m.canApprove?`<label>Función <select data-fb-role="${e(m.uid)}">${roleOptions()}</select></label><button class="soft" data-fb-approve="${e(m.uid)}">Aprobar</button>`:'<small>Pendiente de administración</small>'}</div>`).join('')}:'';pendingHost.querySelectorAll('[data-fb-approve]').forEach(b=>b.onclick=async()=>{try{await approveGroupMember(groupId,b.dataset.fbApprove,pendingHost.querySelector(`[data-fb-role="${CSS.escape(b.dataset.fbApprove)}"]`)?.value||'member');toast('Integrante aprobado');await firebasePending()}catch(err){toast(err.message)}})}
+  if(pendingHost){
+   pendingHost.innerHTML=pending.length?'<h4>Solicitudes pendientes</h4>'+pending.map(renderPendingMember).join(''):'';
+   for(const button of pendingHost.querySelectorAll('[data-fb-approve]')){
+    button.onclick=async()=>{
+     try{
+      const selector='[data-fb-role="'+CSS.escape(button.dataset.fbApprove)+'"]';
+      const role=pendingHost.querySelector(selector)?.value||'member';
+      await approveGroupMember(groupId,button.dataset.fbApprove,role);
+      toast('Integrante aprobado');
+      await firebasePending();
+     }catch(err){toast(err.message)}
+    };
+   }
+  }
   const members=await listGroupMembers(groupId);
-  if(activeHost){activeHost.innerHTML=members.length?'<h4>Integrantes del grupo</h4>'+members.map(renderActiveMember).join(''):'';activeHost.querySelectorAll('[data-fb-save-role]').forEach(b=>b.onclick=async()=>{try{await changeGroupMemberRole(groupId,b.dataset.fbSaveRole,activeHost.querySelector('[data-fb-role-edit="'+CSS.escape(b.dataset.fbSaveRole)+'"]').value);toast('Función actualizada');await firebasePending()}catch(err){toast(err.message)}});activeHost.querySelectorAll('[data-fb-revoke]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Revocar el acceso de este integrante al grupo?'))return;try{await revokeGroupMember(groupId,b.dataset.fbRevoke);toast('Acceso revocado');await firebasePending()}catch(err){toast(err.message)}})}
- }catch(err){if(pendingHost)pendingHost.textContent=err.message;if(activeHost)activeHost.textContent=err.message}
+  if(activeHost){
+   activeHost.innerHTML=members.length?'<h4>Integrantes del grupo</h4>'+members.map(renderActiveMember).join(''):'';
+   for(const button of activeHost.querySelectorAll('[data-fb-save-role]')){
+    button.onclick=async()=>{
+     try{
+      const selector='[data-fb-role-edit="'+CSS.escape(button.dataset.fbSaveRole)+'"]';
+      const role=activeHost.querySelector(selector).value;
+      await changeGroupMemberRole(groupId,button.dataset.fbSaveRole,role);
+      toast('Función actualizada');
+      await firebasePending();
+     }catch(err){toast(err.message)}
+    };
+   }
+   for(const button of activeHost.querySelectorAll('[data-fb-revoke]')){
+    button.onclick=async()=>{
+     if(!confirm('¿Revocar el acceso de este integrante al grupo?'))return;
+     try{
+      await revokeGroupMember(groupId,button.dataset.fbRevoke);
+      toast('Acceso revocado');
+      await firebasePending();
+     }catch(err){toast(err.message)}
+    };
+   }
+  }
+ }catch(err){
+  if(pendingHost)pendingHost.textContent=err.message;
+  if(activeHost)activeHost.textContent=err.message;
+ }
 }
 function showRecoveryCode(code){const dialog=document.createElement('dialog');dialog.className='modal';dialog.innerHTML='<h2>Guarda tu código de recuperación</h2><p>Te permitirá recuperar tu cuenta sin correo electrónico. No lo compartas. El código anterior deja de funcionar.</p><label class="field">Código de recuperación<input readonly autocomplete="off"></label><button class="primary">Ya lo guardé</button>';const input=dialog.querySelector('input');input.value=code;input.onclick=()=>input.select();dialog.querySelector('button').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{input.value='';dialog.remove()},{once:true});document.body.append(dialog);dialog.showModal();input.select()}
 function showRecoveryForm(){const dialog=document.createElement('dialog');dialog.className='modal';dialog.innerHTML='<h2>Recuperar contraseña</h2><form><label class="field">Usuario<input name="username" required autocomplete="username"></label><label class="field">Código guardado<input name="code" required autocomplete="off" autocapitalize="none"></label><label class="field">Nueva contraseña<input name="password" type="password" minlength="12" maxlength="128" required autocomplete="new-password"></label><p role="status"></p><button class="primary" type="submit">Cambiar contraseña</button><button class="outline" type="button">Cancelar</button></form>';const form=dialog.querySelector('form');dialog.querySelector('[type=button]').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{form.reset();dialog.remove()},{once:true});form.onsubmit=async event=>{event.preventDefault();const btn=form.querySelector('[type=submit]');btn.disabled=true;try{const r=await recoverAccount(form.elements.username.value,form.elements.password.value,form.elements.code.value.trim().toLowerCase());dialog.close();showRecoveryCode(r.recoveryCode);toast('Contraseña cambiada. Inicia sesión con la nueva.')}catch(err){form.querySelector('[role=status]').textContent=err.message;btn.disabled=false}};document.body.append(dialog);dialog.showModal()}
