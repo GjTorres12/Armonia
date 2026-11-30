@@ -23,6 +23,9 @@ jobs:
       - run: node scripts/assert-no-firebase.mjs
       - run: npm test
       - run: npm audit --omit=dev
+      - name: Check QA HTTPS before multi-account smoke
+        run: |
+          node --input-type=module -e 'const r=await fetch("https://armonia-api-qa.nexorasystems.workers.dev/health",{cache:"no-store"});const j=await r.json();if(!r.ok||j.service!=="armonia"||j.database!=="ok")throw Error("QA health failed: "+r.status+" "+JSON.stringify(j));console.log("QA HTTPS health:",JSON.stringify(j))'
       - run: node cloudflare/test/live-http-smoke.mjs
       - name: Check production HTTPS without changing data
         run: |
