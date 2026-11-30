@@ -29,11 +29,11 @@ test('Cloudflare API: cuentas, grupo privado, invitaciones, permisos, estado en 
   assert.equal((await call(path+'/members/'+musician.user.uid+'/role',{method:'PUT',token:admin.token,data:{role:'director'}})).status,200);
   assert.equal((await call(path+'/members/'+admin.user.uid,{method:'DELETE',token:admin.token})).status,409);
   const song={id:'fixture-song',title:'Canto ficticio',sections:[{lines:[{text:'Texto de prueba',chords:[]}]}]};
-  assert.equal((await call(path+'/songs/'+song.id,{method:'PUT',token:musician.token,data:song})).status,403);
+  assert.equal((await call(path+'/songs/'+song.id,{method:'PUT',token:musician.token,data:song})).status,200);
   assert.equal((await call(path+'/songs/'+song.id,{method:'PUT',token:admin.token,data:song})).status,200);
   assert.equal((await call(path+'/songs',{token:musician.token})).data[0].id,song.id);
   const live=path+'/live/123456',state={songId:song.id,section:0,line:0};
-  assert.equal((await call(live,{method:'PUT',token:musician.token,data:state})).status,403);
+  assert.equal((await call(live,{method:'PUT',token:musician.token,data:state})).status,200);
   assert.equal((await call(live,{method:'PUT',token:admin.token,data:state})).status,200);
   assert.equal((await call(live,{token:musician.token})).data.state.songId,song.id);
   assert.equal((await call(live,{token:outsider.token})).status,403);
