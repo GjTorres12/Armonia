@@ -6,7 +6,6 @@ test('controles de CRUD, favoritos, importación, historial y lector están cone
 test('OCR local y cliente Cloudflare sin dependencias Firebase activas',()=>{
  const app=readFileSync('src/main.js','utf8'),client=readFileSync('src/cloudflare-client.js','utf8');
  const pkg=JSON.parse(readFileSync('package.json','utf8'));
- const databaseRules=JSON.parse(readFileSync('database.rules.json','utf8'));
  assert.ok(app.includes('Biblioteca local disponible'));
  assert.ok(app.includes('startCloudSongSync'));
  assert.ok(pkg.dependencies['tesseract.js']);
@@ -19,6 +18,5 @@ test('OCR local y cliente Cloudflare sin dependencias Firebase activas',()=>{
  assert.ok(!existsSync('src/handwriting-ai.js'));
  assert.ok(!existsSync('firebase.json'));
  assert.ok(!existsSync('firestore.rules'));
- assert.equal(databaseRules.rules['.read'],false);
- assert.equal(databaseRules.rules['.write'],false);
+ assert.equal(existsSync('database.rules.json'),false);
 });
