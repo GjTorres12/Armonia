@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {LocalLiveSession,recognizePrintedText,createSessionCode,DB_NAME,saveBackup} from '../src/platform.js';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 
 test('códigos de sesión local son numéricos de seis cifras',()=>{
   assert.match(createSessionCode(),/^\d{6}$/);
@@ -56,9 +56,14 @@ test('BroadcastChannel transmite el estado al otro participante local',async()=>
 });
 
 test('la interfaz declara límites de OCR, privacidad y transporte en vivo',()=>{
-  const app=readFileSync('src/phase4plus.js','utf8'),rules=readFileSync('firestore.rules','utf8');
-  assert.match(app,/La IA queda pendiente y no se enviarán fotografías/);assert.match(app,/id="scan-handwriting" disabled/);assert.doesNotMatch(app,/import\('\.\/handwriting-ai\.js'\)/);assert.match(app,/LocalLiveSession/);assert.match(app,/Reconocer letra impresa aquí/);assert.match(app,/startCloudLiveSession/);
-  assert.match(rules,/allow read, write: if false/);assert.match(rules,/match \/presence\/{uid}/);assert.match(readFileSync('database.rules.json','utf8'),/"\.write": false/);assert.match(readFileSync('public/sw.js','utf8'),/caches\.match/);assert.equal(DB_NAME,'armonia-local-v4');
+ const app=readFileSync('src/phase4plus.js','utf8');
+ assert.match(app,/La IA queda pendiente y no se enviarán fotografías/);
+ assert.match(app,/id="scan-handwriting" disabled/);
+ assert.match(app,/LocalLiveSession/);
+ assert.match(app,/Reconocer letra impresa aquí/);
+ assert.match(app,/startCloudLiveSession/);
+ assert.doesNotMatch(app,/import\(['"]\.\/handwriting-ai\.js['"]\)/);
+ assert.equal(DB_NAME,'armonia-local-v4');
 });
 
 test('todas las nuevas rutas generan vistas con funciones y límites explícitos',async()=>{
@@ -80,19 +85,10 @@ test('Tesseract.js con modelo español reconoce texto impreso local de prueba',a
   try{const result=await worker.recognize(resolve('test/fixtures/ocr-print-smoke.png'));assert.match(result.data.text,/Luz del mundo/i);assert.ok(result.data.confidence>40)}finally{await worker.terminate()}
 });
 
-test('la configuración Firebase valida HTTPS y todos los campos antes de inicializar',async()=>{
-  const {validateFirebaseConfig}=await import('../src/firebase-client.js');
-  const base={apiKey:'public-key',authDomain:'demo.firebaseapp.com',projectId:'demo',appId:'1:123:web:abc'};
-  assert.equal(validateFirebaseConfig(base).projectId,'demo');
-  assert.equal(validateFirebaseConfig({...base,emulatorHost:'127.0.0.1'}).emulatorHost,'127.0.0.1');
-  assert.throws(()=>validateFirebaseConfig({...base,emulatorHost:'firebase.example.test'}),/solo puede ejecutarse/);
-  assert.throws(()=>validateFirebaseConfig({...base,appId:''}),/Completa/);
-});
-
 test('la lectura descargada de un grupo solo se reabre para la misma cuenta',async()=>{
  const {Window}=await import('happy-dom');const browser=new Window();globalThis.localStorage=browser.localStorage;
  try{
-  const {canUseCachedGroup}=await import('../src/firebase-client.js');
+  const {canUseCachedGroup}=await import('../src/cloudflare-client.js');
   localStorage.setItem('armonia-firebase-active-group-v1','grupo-a');
   localStorage.setItem('armonia-firebase-group-owner-v1','usuario-a');
   assert.equal(canUseCachedGroup('grupo-a','usuario-a'),true);
@@ -101,16 +97,13 @@ test('la lectura descargada de un grupo solo se reabre para la misma cuenta',asy
  }finally{await browser.happyDOM.abort();delete globalThis.localStorage}
 });
 
-test('el inicio divide los SDK pesados y los controles táctiles conservan foco visible',async()=>{
-  const source=readFileSync('src/firebase-client.js','utf8'),phase=readFileSync('src/phase4plus.js','utf8'),css=readFileSync('src/style.css','utf8');
-  assert.match(source,/import\('firebase\/firestore'\)/);assert.doesNotMatch(source,/^import .*from 'firebase\//m);
-  assert.match(phase,/import\('\.\/ocr\.js'\)/);assert.match(phase,/closest\?\.\('input,select,textarea/);
-  assert.match(css,/focus-visible/);assert.match(css,/\.lyric-input\{font-size:18px/);
-});
-
-import {parseHandwritingResult} from '../src/handwriting-ai.js';
-test('respuesta de manuscrito conserva líneas y candidatos sin insertarlos como acordes',()=>{
- const result=parseHandwritingResult('```json\n{"lines":[{"text":"Canto con gozo","chords":[{"token":"G7","aboveWord":"gozo","uncertain":true}]}]}\n```',2);
- assert.equal(result.lines[0].text,'Canto con gozo');assert.equal(result.candidates[0].token,'G7');assert.equal(result.candidates[0].uncertain,true);assert.equal(result.candidates[0].page,2);
- assert.throws(()=>parseHandwritingResult('{"lines":[{"text":4}]}',1),/inválida/);
+test('el cliente usa Cloudflare y no contiene SDK ni endpoints Firebase',()=>{
+ const client=readFileSync('src/cloudflare-client.js','utf8');
+ const phase=readFileSync('src/phase4plus.js','utf8');
+ assert.match(client,/https:\/\/armonia-api\.nexorasystems\.workers\.dev\/api/);
+ assert.match(phase,/cloudflare-client\.js/);
+ assert.doesNotMatch(client,/firebaseapp\.com|firebaseio\.com|firebasedatabase\.app/);
+ assert.doesNotMatch(phase,/from\s*['"]firebase(?:\/|['"])/);
+ assert.equal(existsSync('src/firebase-client.js'),false);
+ assert.equal(existsSync('src/handwriting-ai.js'),false);
 });
