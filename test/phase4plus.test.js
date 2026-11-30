@@ -89,8 +89,8 @@ test('la lectura descargada de un grupo solo se reabre para la misma cuenta',asy
  const {Window}=await import('happy-dom');const browser=new Window();globalThis.localStorage=browser.localStorage;
  try{
   const {canUseCachedGroup}=await import('../src/cloudflare-client.js');
-  localStorage.setItem('armonia-firebase-active-group-v1','grupo-a');
-  localStorage.setItem('armonia-firebase-group-owner-v1','usuario-a');
+  localStorage.setItem('armonia-cf-active-group-v1','grupo-a');
+  localStorage.setItem('armonia-cf-active-owner-v1','usuario-a');
   assert.equal(canUseCachedGroup('grupo-a','usuario-a'),true);
   assert.equal(canUseCachedGroup('grupo-a','usuario-b'),false);
   assert.equal(canUseCachedGroup('grupo-b','usuario-a'),false);
