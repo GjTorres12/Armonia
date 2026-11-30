@@ -45,6 +45,9 @@ export async function selectCloudGroup(g){requireUser();return activate(await re
 export async function createGroupInvite(g){const r=await request(groupPath(g)+'/invites',{method:'POST',data:{}});return {...r,expiresAt:new Date(r.expiresAt),url:location.origin+location.pathname+'?invite='+encodeURIComponent(r.token)}}
 export const joinGroupWithInvite=token=>request('/invites/join',{method:'POST',data:{token}});
 export const listPendingMembers=g=>request(groupPath(g)+'/members/pending');
+export const listGroupMembers=g=>request(groupPath(g)+'/members');
+export const changeGroupMemberRole=(g,uid,role)=>request(groupPath(g)+'/members/'+encodeURIComponent(uid)+'/role',{method:'PUT',data:{role}});
+export const revokeGroupMember=(g,uid)=>request(groupPath(g)+'/members/'+encodeURIComponent(uid),{method:'DELETE'});
 export const approveGroupMember=(g,uid,role='member')=>request(groupPath(g)+'/members/'+encodeURIComponent(uid)+'/approve',{method:'POST',data:{role}});
 const recordPath=(g,k,id)=>groupPath(g)+'/'+k+'/'+encodeURIComponent(id);
 export function saveCloudSong(g,s){validateSong(s);return request(recordPath(g,'songs',s.id),{method:'PUT',data:s})}

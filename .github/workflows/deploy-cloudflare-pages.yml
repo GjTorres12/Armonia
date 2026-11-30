@@ -1,0 +1,46 @@
+name: Armonía Cloudflare release
+on:
+  push:
+    branches: [feature/cloudflare-migration]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: armonia-pages-release
+  cancel-in-progress: false
+jobs:
+  verify-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test cloudflare/test/*.test.mjs
+      - run: node scripts/assert-no-firebase.mjs
+      - run: npm test
+      - run: npm audit --omit=dev
+      - run: node cloudflare/test/live-http-smoke.mjs
+      - name: Check production HTTPS without changing data
+        run: |
+          node --input-type=module -e 'const r=await fetch("https://armonia-api.nexorasystems.workers.dev/health",{cache:"no-store"});const j=await r.json();if(!r.ok||j.service!=="armonia"||j.database!=="ok")throw Error("Production health failed: "+r.status+" "+JSON.stringify(j));console.log("Production HTTPS health:",JSON.stringify(j))'
+      - run: npm run build
+      - name: Preserve existing Pages documents and publish generated app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch main https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git main-release
+          cp -a dist/. main-release/docs/
+          rm -f main-release/docs/FIREBASE-CONFIGURACION.md
+          git -C main-release config user.name "github-actions[bot]"
+          git -C main-release config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C main-release add docs
+          if git -C main-release diff --cached --quiet; then
+            echo "Published files are already current."
+          else
+            git -C main-release commit -m "Publish Armonía Cloudflare frontend"
+            git -C main-release push origin HEAD:main
+          fi

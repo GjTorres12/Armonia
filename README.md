@@ -1,16 +1,17 @@
 # Armonía
 
-Cancionero y repertorios para grupos de alabanza. PWA de Nexora Systems, en español. La biblioteca personal funciona sin conexión; Firebase Authentication y Firestore permiten grupos y sesiones en vivo. Realtime Database permanece cerrado.
+Cancionero y repertorios para grupos de alabanza. PWA de Nexora Systems, en español. La biblioteca personal funciona sin conexión; autenticación, grupos y sesiones compartidas usan Cloudflare Workers y D1.
 
 ## Desarrollo
 
 ```sh
 npm ci
 npm test
-npm run test:firebase
 npm run dev
 ```
 
-Para publicar en GitHub Pages se usa `main` y `/docs`. Regenera la compilación con `npx vite build --outDir docs --emptyOutDir false`. El código fuente está en `src/`; el icono de la PWA en `public/icons/`. Lee [el manual](docs/MANUAL-USUARIO.md), [la configuración Firebase](docs/FIREBASE-CONFIGURACION.md) y [la auditoría](docs/AUDITORIA-ACTUALIZACION-2026-11-28.md).
+El escáner reconoce texto impreso localmente con Tesseract cuando el navegador lo permite; también puedes transcribir manualmente. El reconocimiento de escritura manuscrita con IA está pendiente y no bloquea las demás funciones.
 
-El escáner local usa Tesseract para texto impreso. El adaptador opcional de Firebase AI Logic analiza una foto manuscrita tras consentimiento y devuelve propuestas revisables; no coloca acordes automáticamente. La activación del proveedor, App Check y las pruebas físicas se indican en la configuración.
+El código fuente está en `src/`; el icono PWA está en `public/icons/`. El adaptador en línea está en `src/cloudflare-client.js`, el Worker en `cloudflare/api-candidate.mjs` y las migraciones D1 en `cloudflare/migrations/`. GitHub Pages compila esta rama y actualiza `main/docs`, conservando manuales y archivos.
+
+El backend de prueba usa únicamente QA y cuentas ficticias. No copies contenido de QA a producción.

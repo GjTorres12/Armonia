@@ -1,4 +1,4 @@
-// Candidate API. Do not deploy to production until integration/security tests pass.
+// Armonía API: Cloudflare Worker + D1.
 const TTL = 7*86400000, ITERATIONS=100000;
 const roles=new Set(['member','director','pianist','guitarist','bassist','drummer','lead-vocal','second-vocal','third-vocal']);
 const encoder=new TextEncoder();
@@ -108,6 +108,23 @@ export default {async fetch(req,env){
    if(kind==='invites'&&p.length===3&&method==='POST'){
       await member(db,gid,user,directors);const token=random(),expires=now+72*3600000;
       await run(db,'INSERT INTO invites(token_hash,group_id,issuer_id,expires_at) VALUES(?,?,?,?)',await digest(token),gid,user.id,expires);return json({token,expiresAt:expires},201)
+   }
+   if(kind==='members'&&p.length===3&&method==='GET'){
+      await member(db,gid,user,['admin']);const group=await one(db,'SELECT owner_id FROM groups WHERE id=?',gid);
+      const items=await all(db,"SELECT a.id AS uid,a.username,m.role,m.status FROM memberships m JOIN accounts a ON a.id=m.user_id WHERE m.group_id=? AND m.status='active' ORDER BY m.created_at",gid);
+      return json(items.map(x=>({...x,id:x.uid,displayName:x.username,canManage:membership.role==='admin',canRemove:x.uid!==group?.owner_id})))
+   }
+   if(kind==='members'&&idOk(p[3])&&p[4]==='role'&&p.length===5&&method==='PUT'){
+      await member(db,gid,user,['admin']);const b=await body(req,4096);need(roles.has(b.role),400,'Rol inválido.');
+      const target=await one(db,"SELECT role FROM memberships WHERE group_id=? AND user_id=? AND status='active'",gid,p[3]);
+      need(target&&target.role!=='admin',404,'Integrante no encontrado.');await run(db,"UPDATE memberships SET role=? WHERE group_id=? AND user_id=? AND status='active'",b.role,gid,p[3]);return json({updated:true})
+   }
+   if(kind==='members'&&idOk(p[3])&&p.length===4&&method==='DELETE'){
+      await member(db,gid,user,['admin']);
+      const target=await one(db,"SELECT m.role,g.owner_id FROM memberships m JOIN groups g ON g.id=m.group_id WHERE m.group_id=? AND m.user_id=? AND m.status IN ('active','pending')",gid,p[3]);
+      need(target,404,'Integrante no encontrado.');need(target.owner_id!==p[3],409,'No se puede retirar al administrador principal del grupo.');
+      if(target.role==='admin'){const count=await one(db,"SELECT COUNT(*) AS total FROM memberships WHERE group_id=? AND role='admin' AND status='active'",gid);need((count?.total||0)>1,409,'El grupo debe conservar un administrador.')}
+      await db.batch([stmt(db,'DELETE FROM live_presence WHERE group_id=? AND user_id=?',gid,p[3]),stmt(db,'DELETE FROM memberships WHERE group_id=? AND user_id=?',gid,p[3])]);return json({revoked:true})
    }
    if(kind==='members'&&p[3]==='pending'&&p.length===4&&method==='GET'){
       await member(db,gid,user,directors);
