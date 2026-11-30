@@ -34,6 +34,9 @@ jobs:
         run: |
           git clone --depth 1 --branch main https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git main-release
           cp -a dist/. main-release/docs/
+          cp docs/MANUAL-USUARIO.md main-release/docs/MANUAL-USUARIO.md
+          cp docs/MANUAL-ADMINISTRACION-CLOUDFLARE.md main-release/docs/MANUAL-ADMINISTRACION-CLOUDFLARE.md
+          cp docs/INFORME-SEGURIDAD-CLOUDFLARE.md main-release/docs/INFORME-SEGURIDAD-CLOUDFLARE.md
           rm -f main-release/docs/FIREBASE-CONFIGURACION.md
           git -C main-release config user.name "github-actions[bot]"
           git -C main-release config user.email "41898282+github-actions[bot]@users.noreply.github.com"
