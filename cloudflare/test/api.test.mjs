@@ -25,7 +25,7 @@ test('Cloudflare API: cuentas, grupo privado, invitaciones, permisos, estado en 
   const join=await call('/invites/join',{method:'POST',token:musician.token,data:{token:invite.data.token}});assert.equal(join.data.status,'pending');
   assert.equal((await call(path+'/songs',{token:musician.token})).status,403);
   assert.equal((await call(path+'/members/'+musician.user.uid+'/approve',{method:'POST',token:admin.token,data:{role:'pianist'}})).status,200);
-  const memberList=await call(path+'/members',{token:admin.token});assert.equal(memberList.status,200);assert.equal(memberList.data[0].role,'pianist');
+  const memberList=await call(path+'/members',{token:admin.token});assert.equal(memberList.status,200);assert.equal(memberList.data.find(x=>x.uid===musician.user.uid)?.role,'pianist');
   assert.equal((await call(path+'/members/'+musician.user.uid+'/role',{method:'PUT',token:admin.token,data:{role:'director'}})).status,200);
   assert.equal((await call(path+'/members/'+admin.user.uid,{method:'DELETE',token:admin.token})).status,409);
   const song={id:'fixture-song',title:'Canto ficticio',sections:[{lines:[{text:'Texto de prueba',chords:[]}]}]};
