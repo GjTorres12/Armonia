@@ -93,3 +93,36 @@ button:focus-visible,a:focus-visible{outline:3px solid #ce951d;outline-offset:2p
 .live-book .live-line code{font-weight:700;color:#1765c7}
 .live-book .live-line span{font-weight:500;color:#182943}
 @media print{.read-line code,.read-line span,.live-book .live-line code,.live-book .live-line span{font:12pt/1.3 ui-monospace,SFMono-Regular,Consolas,monospace!important;letter-spacing:0!important;white-space:pre!important}}
+
+/* Phone layout: let a long line scroll as a chord/lyric pair, not as a page turn. */
+.book-reader .read-sheet,.live-book .live-sheet,.read-line,.live-book .live-line{touch-action:auto}
+.read-line,.live-book .live-line{overscroll-behavior-x:contain}
+.popup-menu{overflow-y:auto;overscroll-behavior:contain}
+.book-menu summary,.live-menu summary{min-width:44px;min-height:44px;display:grid;place-items:center;touch-action:manipulation}
+@media(max-width:900px){
+ .toast{bottom:calc(78px + env(safe-area-inset-bottom))}
+ .modal-wrap{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));overflow:auto}
+ .modal{max-height:calc(100dvh - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)));overscroll-behavior:contain}
+ .modal header>button{min-width:44px}
+ .modal-actions{flex-wrap:wrap}
+ .modal-actions button,.modal-actions .file-label{font-size:14px;min-height:44px}
+ .chord-presets button{font-size:14px;min-width:44px}
+ .chordpro-modal p,.modal .field small{font-size:14px}
+ .chordpro-modal textarea{font-size:16px;max-height:45dvh}
+ .book-menu>div{max-height:min(58dvh,400px);overflow:auto;overscroll-behavior:contain}
+ .live-menu-content{max-height:calc(100dvh - 82px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+}
+@media(max-width:600px){
+ .search{flex:1 1 100%;min-width:0}.search kbd{display:none}
+ .toolbar select{flex:1 1 0;min-width:0;width:0}
+ .chip-row{flex-wrap:wrap;overflow:visible}
+ .chip{min-height:44px;padding:8px 12px;font-size:14px}
+ .editor-top .soft{display:inline-flex}
+ .editor-top-actions{width:100%;margin-left:0;gap:6px}
+ .editor-top-actions .primary{margin-left:auto}
+ .read-sheet,.live-book .live-sheet{padding-inline:12px}
+ .book-turn button{padding-inline:8px}
+ .live-footer{gap:6px;padding-inline:8px}
+ .live-footer button{min-width:0;white-space:normal;padding-inline:8px}
+ .live-header .outline{font-size:14px}
+}
